@@ -116,7 +116,7 @@ impl Widget for PromptDialog<'_> {
 
         // Accept/Decline Buttons
         if Button::image(self.imgs.key_button)
-            .w_h(20.0, 20.0)
+            .w_h(if cfg!(target_os = "android") { 48.0 } else { 20.0 }, if cfg!(target_os = "android") { 48.0 } else { 20.0 })
             .hover_image(self.imgs.close_btn_hover)
             .press_image(self.imgs.close_btn_press)
             .label(&accept_key)
@@ -153,7 +153,7 @@ impl Widget for PromptDialog<'_> {
 
         if self.prompt_dialog_settings.negative_option {
             if Button::image(self.imgs.key_button)
-                .w_h(20.0, 20.0)
+                .w_h(if cfg!(target_os = "android") { 48.0 } else { 20.0 }, if cfg!(target_os = "android") { 48.0 } else { 20.0 })
                 .hover_image(self.imgs.close_btn_hover)
                 .press_image(self.imgs.close_btn_press)
                 .label(&decline_key)

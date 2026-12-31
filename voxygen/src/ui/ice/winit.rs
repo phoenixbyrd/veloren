@@ -38,6 +38,35 @@ impl iced::Clipboard for Clipboard {
     fn write(&mut self, contents: String) { self.write(contents) }
 }
 
+/// Converts a winit window event into zero or more iced events.
+/// IME commits can carry several characters (or an Enter), so they
+/// expand to one event per character; everything else is 0-or-1 via
+/// `window_event`. Before android3 `WindowEvent::Ime` hit the
+/// `_ => None` arm and soft-keyboard text never reached iced text
+/// fields (character name, login, world name/seed).
+pub fn window_events(
+    event: &WindowEvent,
+    scale_factor: f64,
+    modifiers: winit::keyboard::ModifiersState,
+) -> Vec<Event> {
+    if let WindowEvent::Ime(winit::event::Ime::Commit(text)) = event {
+        if text == "\n" || text == "\r" {
+            return vec![Event::Keyboard(keyboard::Event::KeyPressed {
+                key_code: keyboard::KeyCode::Enter,
+                modifiers: self::modifiers(modifiers),
+            })];
+        }
+        return text
+            .chars()
+            .filter(|c| !c.is_control())
+            .map(|c| Event::Keyboard(keyboard::Event::CharacterReceived(c)))
+            .collect();
+    }
+    window_event(event, scale_factor, modifiers)
+        .into_iter()
+        .collect()
+}
+
 /// Converts a winit window event into an iced event.
 pub fn window_event(
     event: &WindowEvent,

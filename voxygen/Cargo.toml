@@ -11,6 +11,11 @@ default-run = "veloren-voxygen"
 [lints]
 workspace = true
 
+# Android builds Voxygen as a cdylib loaded by NativeActivity
+# (android_main in src/android.rs); the desktop binary is unchanged.
+[lib]
+crate-type = ["rlib", "cdylib"]
+
 [package.metadata.nix]
 build = true
 app = true
@@ -156,9 +161,18 @@ winres = "0.1"
 [target.'cfg(target_family = "windows")'.dependencies]
 mimalloc = { workspace = true }
 
-# Mumble
-[target.'cfg(not(target_os="macos"))'.dependencies]
+# Mumble (shared-memory link; no Android equivalent)
+[target.'cfg(not(any(target_os = "macos", target_os = "android")))'.dependencies]
 mumble-link = "0.2.0"
+
+[target.'cfg(target_os = "android")'.dependencies]
+# winit's default features do not include an Android activity backend;
+# without this, android-activity fails to compile ("Either game-activity
+# or native-activity must be enabled").
+winit = { version = "0.30.12", features = ["android-native-activity"] }
+# First-run extraction of the bundled assets tarball from the APK.
+flate2 = "1.1"
+tar = "0.4"
 
 [dev-dependencies]
 criterion = { workspace = true }

@@ -160,7 +160,7 @@ impl Widget for Chat<'_> {
                 .get_msg("hud-settings-background_opacity"),
         )
         .down_from(state.ids.general_txt, 20.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.transp_text, ui);
@@ -171,7 +171,7 @@ impl Widget for Chat<'_> {
             self.imgs.slider_indicator,
             self.imgs.slider,
         )
-        .w_h(104.0, 22.0)
+        .w_h(104.0, if cfg!(target_os = "android") { 40.0 } else { 22.0 })
         .down_from(state.ids.transp_text, 10.0)
         .track_breadth(12.0)
         .slider_length(10.0)
@@ -183,7 +183,7 @@ impl Widget for Chat<'_> {
 
         Text::new(&format!("{:.2}", chat_settings.chat_opacity,))
             .right_from(state.ids.transp_slider, 8.0)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .graphics_for(state.ids.transp_slider)
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
@@ -192,7 +192,7 @@ impl Widget for Chat<'_> {
         // Lock chat size/position toggle button
         Text::new(&self.localized_strings.get_msg("hud-settings-lock_chat"))
             .down_from(state.ids.transp_slider, 10.0)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.lock_chat_text, ui);
@@ -203,7 +203,7 @@ impl Widget for Chat<'_> {
                 self.imgs.checkbox,
                 self.imgs.checkbox_checked,
             )
-            .w_h(18.0, 18.0)
+            .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
             .right_from(state.ids.lock_chat_text, 10.0)
             .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
             .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -219,7 +219,7 @@ impl Widget for Chat<'_> {
                 .get_msg("hud-settings-chat_character_name"),
         )
         .down_from(state.ids.lock_chat_text, 10.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.char_name_text, ui);
@@ -230,7 +230,7 @@ impl Widget for Chat<'_> {
                 self.imgs.checkbox,
                 self.imgs.checkbox_checked,
             )
-            .w_h(18.0, 18.0)
+            .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
             .right_from(state.ids.char_name_text, 10.0)
             .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
             .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -248,7 +248,7 @@ impl Widget for Chat<'_> {
                 .get_msg("hud-settings-show_chat_timestamp"),
         )
         .down_from(state.ids.char_name_text, 10.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.show_chat_timestamp_label, ui);
@@ -259,7 +259,7 @@ impl Widget for Chat<'_> {
                 self.imgs.checkbox,
                 self.imgs.checkbox_checked,
             )
-            .w_h(18.0, 18.0)
+            .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
             .right_from(state.ids.show_chat_timestamp_label, 10.0)
             .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
             .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -277,7 +277,7 @@ impl Widget for Chat<'_> {
             .press_image(self.imgs.button_press)
             .down_from(state.ids.show_chat_timestamp_label, 20.0)
             .label(&self.localized_strings.get_msg("hud-settings-reset_chat"))
-            .label_font_size(self.fonts.cyri.scale(14))
+            .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .label_color(TEXT_COLOR)
             .label_font_id(self.fonts.cyri.conrod_id)
             .label_y(Relative::Scalar(2.0))
@@ -346,7 +346,7 @@ impl Widget for Chat<'_> {
             .press_image(self.imgs.selection_press)
             .image_color(color::rgba(1.0, 0.82, 0.27, 1.0))
             .label(chat_tab.label.as_str())
-            .label_font_size(self.fonts.cyri.scale(12))
+            .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
             .label_font_id(self.fonts.cyri.conrod_id)
             .label_color(TEXT_COLOR)
             .label_y(Relative::Scalar(1.0));
@@ -409,7 +409,7 @@ impl Widget for Chat<'_> {
                 .y_relative_to(state.ids.tab_label_text, -3.0)
                 .w_h(75.0, 20.0)
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(14))
+                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                 .color(TEXT_COLOR)
                 .set(state.ids.tab_label_input, ui)
             {
@@ -421,7 +421,7 @@ impl Widget for Chat<'_> {
                 .press_image(self.imgs.button_press)
                 .w_h(100.0, 30.0)
                 .label(&self.localized_strings.get_msg("hud-settings-delete"))
-                .label_font_size(self.fonts.cyri.scale(14))
+                .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                 .label_font_id(self.fonts.cyri.conrod_id)
                 .label_color(TEXT_COLOR)
                 .label_y(Relative::Scalar(1.0))
@@ -464,14 +464,14 @@ impl Widget for Chat<'_> {
             let create_toggle_text = |text, enabled| {
                 Text::new(text)
                     .font_id(self.fonts.cyri.conrod_id)
-                    .font_size(self.fonts.cyri.scale(14))
+                    .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                     .color(if enabled { TEXT_COLOR } else { TEXT_GRAY_COLOR })
             };
 
             let create_toggle_icon = |img, enabled: bool| {
                 Image::new(img)
                     .and_if(!enabled, |image| image.color(Some(TEXT_GRAY_COLOR)))
-                    .w_h(18.0, 18.0)
+                    .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
             };
 
             //Messages
@@ -491,7 +491,7 @@ impl Widget for Chat<'_> {
                 )
                 .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
                 .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
-                .w_h(18.0, 18.0)
+                .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
                 .down_from(state.ids.text_messages, 10.0)
                 .set(state.ids.btn_messages_all, ui)
             {
@@ -633,7 +633,7 @@ impl Widget for Chat<'_> {
             .color(color::hsl(0.0, 0.0, 0.1))
             .label_color(TEXT_COLOR)
             .label_font_id(self.fonts.cyri.conrod_id)
-            .label_font_size(self.fonts.cyri.scale(14))
+            .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .label_y(Relative::Scalar(1.0))
             .down_from(state.ids.text_activity, 10.0)
             .set(state.ids.list_activity, ui)
@@ -683,7 +683,7 @@ impl Widget for Chat<'_> {
             .color(color::hsl(0.0, 0.0, 0.1))
             .label_color(TEXT_COLOR)
             .label_font_id(self.fonts.cyri.conrod_id)
-            .label_font_size(self.fonts.cyri.scale(14))
+            .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .label_y(Relative::Scalar(1.0))
             .down_from(state.ids.text_death, 10.0)
             .set(state.ids.list_death, ui)

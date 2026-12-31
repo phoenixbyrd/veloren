@@ -286,32 +286,35 @@ impl Widget for Map<'_> {
                 5.0,
             )
         })
-        .title_font_size(self.fonts.cyri.scale(15))
+        .title_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 18 } else { 15 }))
         .parent(ui.window)
-        .desc_font_size(self.fonts.cyri.scale(12))
+        .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
         .font_id(self.fonts.cyri.conrod_id)
         .desc_text_color(TEXT_COLOR);
-        // Frame
+        // Frame. Android: scale to fit the 720-unit UI height
+        // (886 desktop units clipped top/bottom); buttons and
+        // fonts keep desktop size so they stay finger-readable.
+        let frame_k = if cfg!(target_os = "android") { 0.797 } else { 1.0 };
         Image::new(self.imgs.map_bg)
-            .w_h(1202.0, 886.0)
+            .w_h(1202.0 * frame_k, 886.0 * frame_k)
             .mid_top_with_margin_on(ui.window, 5.0)
             .color(Some(UI_MAIN))
             .set(state.ids.bg, ui);
 
         Image::new(self.imgs.map_frame)
-            .w_h(1202.0, 886.0)
+            .w_h(1202.0 * frame_k, 886.0 * frame_k)
             .middle_of(state.ids.bg)
             .color(Some(UI_HIGHLIGHT_0))
             .set(state.ids.frame, ui);
 
         // Map Content Alignment
-        Rectangle::fill_with([814.0, 834.0], color::TRANSPARENT)
-            .top_left_with_margins_on(state.ids.frame, 46.0, 240.0)
+        Rectangle::fill_with([814.0 * frame_k, 834.0 * frame_k], color::TRANSPARENT)
+            .top_left_with_margins_on(state.ids.frame, 46.0 * frame_k, 240.0 * frame_k)
             .set(state.ids.map_align, ui);
 
         // Questlog Content Alignment
-        Rectangle::fill_with([232.0, 814.0], color::TRANSPARENT)
-            .top_left_with_margins_on(state.ids.frame, 44.0, 2.0)
+        Rectangle::fill_with([232.0 * frame_k, 814.0 * frame_k], color::TRANSPARENT)
+            .top_left_with_margins_on(state.ids.frame, 44.0 * frame_k, 2.0)
             .set(state.ids.qlog_align, ui);
 
         // Icon
@@ -375,7 +378,7 @@ impl Widget for Map<'_> {
             .get(self.client.entity())
             .map_or(Vec3::zero(), |pos| pos.0);
 
-        let map_size = Vec2::new(760.0, 760.0);
+        let map_size = Vec2::new(760.0 * frame_k, 760.0 * frame_k);
 
         let player_pos_chunks =
             player_pos.xy().map(|x| x as f64) / TerrainChunkSize::RECT_SIZE.map(|x| x as f64);
@@ -470,7 +473,10 @@ impl Widget for Map<'_> {
 
         // X-Button
         if Button::image(self.imgs.close_btn)
-            .w_h(24.0, 25.0)
+            .w_h(
+                if cfg!(target_os = "android") { 44.0 } else { 24.0 },
+                if cfg!(target_os = "android") { 44.0 } else { 25.0 },
+            )
             .hover_image(self.imgs.close_btn_hover)
             .press_image(self.imgs.close_btn_press)
             .top_right_with_margins_on(state.ids.frame, 0.0, 0.0)
@@ -502,21 +508,21 @@ impl Widget for Map<'_> {
 
         // Icon settings
         // Alignment
-        Rectangle::fill_with([150.0, 200.0], color::TRANSPARENT)
+        Rectangle::fill_with([if cfg!(target_os = "android") { 210.0 } else { 150.0 }, if cfg!(target_os = "android") { 430.0 } else { 200.0 }], color::TRANSPARENT)
             .top_right_with_margins_on(state.ids.frame, 55.0, 10.0)
             .set(state.ids.map_settings_align, ui);
         // Checkboxes
         // Show difficulties
         Image::new(self.imgs.map_dif_icon)
             .top_left_with_margins_on(state.ids.map_settings_align, 5.0, 5.0)
-            .w_h(20.0, 20.0)
+            .w_h(if cfg!(target_os = "android") { 32.0 } else { 20.0 }, if cfg!(target_os = "android") { 32.0 } else { 20.0 })
             .set(state.ids.show_difficulty_img, ui);
         if Button::image(if show_difficulty {
             self.imgs.checkbox_checked
         } else {
             self.imgs.checkbox
         })
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .hover_image(if show_difficulty {
             self.imgs.checkbox_checked_mo
         } else {
@@ -543,14 +549,14 @@ impl Widget for Map<'_> {
         // Towns
         Image::new(self.imgs.mmap_site_town)
             .down_from(state.ids.show_difficulty_img, 10.0)
-            .w_h(20.0, 20.0)
+            .w_h(if cfg!(target_os = "android") { 32.0 } else { 20.0 }, if cfg!(target_os = "android") { 32.0 } else { 20.0 })
             .set(state.ids.show_towns_img, ui);
         if Button::image(if show_towns {
             self.imgs.checkbox_checked
         } else {
             self.imgs.checkbox
         })
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .hover_image(if show_towns {
             self.imgs.checkbox_checked_mo
         } else {
@@ -577,14 +583,14 @@ impl Widget for Map<'_> {
         // Castles
         Image::new(self.imgs.mmap_site_castle)
             .down_from(state.ids.show_towns_img, 10.0)
-            .w_h(20.0, 20.0)
+            .w_h(if cfg!(target_os = "android") { 32.0 } else { 20.0 }, if cfg!(target_os = "android") { 32.0 } else { 20.0 })
             .set(state.ids.show_castles_img, ui);
         if Button::image(if show_castles {
             self.imgs.checkbox_checked
         } else {
             self.imgs.checkbox
         })
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .hover_image(if show_castles {
             self.imgs.checkbox_checked_mo
         } else {
@@ -611,14 +617,14 @@ impl Widget for Map<'_> {
         // Bridges
         Image::new(self.imgs.mmap_site_bridge)
             .down_from(state.ids.show_castles_img, 10.0)
-            .w_h(20.0, 20.0)
+            .w_h(if cfg!(target_os = "android") { 32.0 } else { 20.0 }, if cfg!(target_os = "android") { 32.0 } else { 20.0 })
             .set(state.ids.show_bridges_img, ui);
         if Button::image(if show_bridges {
             self.imgs.checkbox_checked
         } else {
             self.imgs.checkbox
         })
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .hover_image(if show_bridges {
             self.imgs.checkbox_checked_mo
         } else {
@@ -645,14 +651,14 @@ impl Widget for Map<'_> {
         // Dungeons
         Image::new(self.imgs.mmap_site_dungeon)
             .down_from(state.ids.show_bridges_img, 10.0)
-            .w_h(20.0, 20.0)
+            .w_h(if cfg!(target_os = "android") { 32.0 } else { 20.0 }, if cfg!(target_os = "android") { 32.0 } else { 20.0 })
             .set(state.ids.show_dungeons_img, ui);
         if Button::image(if show_dungeons {
             self.imgs.checkbox_checked
         } else {
             self.imgs.checkbox
         })
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .hover_image(if show_dungeons {
             self.imgs.checkbox_checked_mo
         } else {
@@ -679,14 +685,14 @@ impl Widget for Map<'_> {
         // Caves
         Image::new(self.imgs.mmap_site_cave)
             .down_from(state.ids.show_dungeons_img, 10.0)
-            .w_h(20.0, 20.0)
+            .w_h(if cfg!(target_os = "android") { 32.0 } else { 20.0 }, if cfg!(target_os = "android") { 32.0 } else { 20.0 })
             .set(state.ids.show_caves_img, ui);
         if Button::image(if show_caves {
             self.imgs.checkbox_checked
         } else {
             self.imgs.checkbox
         })
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .hover_image(if show_caves {
             self.imgs.checkbox_checked_mo
         } else {
@@ -713,14 +719,14 @@ impl Widget for Map<'_> {
         // Trees
         Image::new(self.imgs.mmap_site_tree)
             .down_from(state.ids.show_caves_img, 10.0)
-            .w_h(20.0, 20.0)
+            .w_h(if cfg!(target_os = "android") { 32.0 } else { 20.0 }, if cfg!(target_os = "android") { 32.0 } else { 20.0 })
             .set(state.ids.show_trees_img, ui);
         if Button::image(if show_trees {
             self.imgs.checkbox_checked
         } else {
             self.imgs.checkbox
         })
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .hover_image(if show_trees {
             self.imgs.checkbox_checked_mo
         } else {
@@ -747,14 +753,14 @@ impl Widget for Map<'_> {
         // Biomes
         Image::new(self.imgs.mmap_poi_biome)
             .down_from(state.ids.show_trees_img, 10.0)
-            .w_h(20.0, 20.0)
+            .w_h(if cfg!(target_os = "android") { 32.0 } else { 20.0 }, if cfg!(target_os = "android") { 32.0 } else { 20.0 })
             .set(state.ids.show_biomes_img, ui);
         if Button::image(if show_biomes {
             self.imgs.checkbox_checked
         } else {
             self.imgs.checkbox
         })
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .hover_image(if show_biomes {
             self.imgs.checkbox_checked_mo
         } else {
@@ -781,14 +787,14 @@ impl Widget for Map<'_> {
         // Peaks
         Image::new(self.imgs.mmap_poi_peak)
             .down_from(state.ids.show_biomes_img, 10.0)
-            .w_h(20.0, 20.0)
+            .w_h(if cfg!(target_os = "android") { 32.0 } else { 20.0 }, if cfg!(target_os = "android") { 32.0 } else { 20.0 })
             .set(state.ids.show_peaks_img, ui);
         if Button::image(if show_peaks {
             self.imgs.checkbox_checked
         } else {
             self.imgs.checkbox
         })
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .hover_image(if show_peaks {
             self.imgs.checkbox_checked_mo
         } else {
@@ -822,14 +828,14 @@ impl Widget for Map<'_> {
         // Glider Courses
         Image::new(self.imgs.mmap_site_glider_course)
             .down_from(state.ids.show_peaks_img, 10.0)
-            .w_h(20.0, 20.0)
+            .w_h(if cfg!(target_os = "android") { 32.0 } else { 20.0 }, if cfg!(target_os = "android") { 32.0 } else { 20.0 })
             .set(state.ids.show_glider_courses_img, ui);
         if Button::image(if show_glider_courses {
             self.imgs.checkbox_checked
         } else {
             self.imgs.checkbox
         })
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .hover_image(if show_glider_courses {
             self.imgs.checkbox_checked_mo
         } else {
@@ -858,14 +864,14 @@ impl Widget for Map<'_> {
         // Quests
         Image::new(self.imgs.mmap_unknown)
             .down_from(state.ids.show_glider_courses_img, 10.0)
-            .w_h(20.0, 20.0)
+            .w_h(if cfg!(target_os = "android") { 32.0 } else { 20.0 }, if cfg!(target_os = "android") { 32.0 } else { 20.0 })
             .set(state.ids.show_quests_img, ui);
         if Button::image(if show_quests {
             self.imgs.checkbox_checked
         } else {
             self.imgs.checkbox
         })
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .hover_image(if show_quests {
             self.imgs.checkbox_checked_mo
         } else {
@@ -894,14 +900,14 @@ impl Widget for Map<'_> {
         if EXPOSE_VOXEL_MAP_TOGGLE_IN_UI {
             Image::new(self.imgs.mmap_poi_peak)
                 .down_from(state.ids.show_peaks_img, 10.0)
-                .w_h(20.0, 20.0)
+                .w_h(if cfg!(target_os = "android") { 32.0 } else { 20.0 }, if cfg!(target_os = "android") { 32.0 } else { 20.0 })
                 .set(state.ids.show_voxel_map_img, ui);
             if Button::image(if show_voxel_map {
                 self.imgs.checkbox_checked
             } else {
                 self.imgs.checkbox
             })
-            .w_h(18.0, 18.0)
+            .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
             .hover_image(if show_voxel_map {
                 self.imgs.checkbox_checked_mo
             } else {

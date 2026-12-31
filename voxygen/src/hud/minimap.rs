@@ -53,6 +53,7 @@ pub struct VoxelMinimap {
     image_id: img_ids::Rotations,
     last_pos: Vec3<i32>,
     last_ceiling: i32,
+    last_recomposite: Option<std::time::Instant>,
     keyed_jobs: KeyedJobs<Vec2<i32>, MinimapColumn>,
 }
 
@@ -75,6 +76,7 @@ impl VoxelMinimap {
             composited,
             last_pos: Vec3::zero(),
             last_ceiling: 0,
+            last_recomposite: None,
             keyed_jobs: KeyedJobs::new("IMAGE_PROCESSING"),
         }
     }
@@ -306,11 +308,35 @@ impl VoxelMinimap {
                 )
                 .unwrap_or(0)
         };
+        // Android: cap recomposite/texture upload at ~12Hz.
+        // Pending changes are preserved (last_pos/last_ceiling
+        // untouched) so the next maintain past the interval
+        // recomposites; no stale region is baked in.
+        #[cfg(target_os = "android")]
+        if self
+            .last_recomposite
+            .is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(83))
+        {
+            return;
+        }
         if self.last_pos.xy() != cpos
             || self.last_pos.z != pos.z as i32
             || self.last_ceiling != ceiling_offset
             || new_chunks
         {
+            self.last_recomposite = Some(std::time::Instant::now());
+            // Diagnostic for the android4 "minimap partially
+            // flashed black" report: log every recomposite with
+            // its trigger and how much of the result is opaque
+            // black (ceiling-below-chunk branch / black layer
+            // colour) vs transparent (chunk not yet composited).
+            let (mut black_px, mut transparent_px) = (0u32, 0u32);
+            let recomposite_reason = (
+                self.last_pos.xy() != cpos,
+                self.last_pos.z != pos.z as i32,
+                self.last_ceiling != ceiling_offset,
+                new_chunks,
+            );
             self.last_pos = cpos.with_z(pos.z as i32);
             self.last_ceiling = ceiling_offset;
             for y in 0..VOXEL_MINIMAP_SIDELENGTH {
@@ -360,6 +386,11 @@ impl VoxelMinimap {
                             }
                         })
                         .unwrap_or_else(Rgba::zero);
+                    if color.a == 0 {
+                        transparent_px += 1;
+                    } else if color.r == 0 && color.g == 0 && color.b == 0 {
+                        black_px += 1;
+                    }
                     self.composited.put_pixel(
                         x,
                         VOXEL_MINIMAP_SIDELENGTH - y - 1,
@@ -367,6 +398,16 @@ impl VoxelMinimap {
                     );
                 }
             }
+            tracing::info!(
+                chunk_moved = recomposite_reason.0,
+                z_changed = recomposite_reason.1,
+                ceiling_changed = recomposite_reason.2,
+                new_chunks = recomposite_reason.3,
+                ceiling_offset,
+                black_px,
+                transparent_px,
+                "voxel minimap recomposited"
+            );
 
             ui.replace_graphic(
                 self.image_id.none,
@@ -504,6 +545,12 @@ impl Widget for MiniMap<'_> {
         let scaled_map_window_size = Vec2::new(174.0 * scale, 190.0 * scale);
         let map_size = Vec2::new(170.0 * scale, 170.0 * scale);
         let minimap_pos = self.global_state.settings.hud_position.minimap;
+        // Android: keep the frame (and its compass/header) off the
+        // screen edge even with a persisted desktop-default position;
+        // the touch utility bar moved to the top-left so it no longer
+        // covers the minimap.
+        #[cfg(target_os = "android")]
+        let minimap_pos = Vec2::new(minimap_pos.x.max(12.0), minimap_pos.y.max(12.0));
 
         if show_minimap {
             Image::new(self.imgs.mmap_frame)
@@ -801,7 +848,7 @@ impl Widget for MiniMap<'_> {
                     position::Relative::Scalar(rpos.x as f64),
                     position::Relative::Scalar(rpos.y as f64),
                 )
-                .w_h(20.0, 20.0)
+                .w_h(if cfg!(target_os = "android") { 40.0 } else { 20.0 }, if cfg!(target_os = "android") { 40.0 } else { 20.0 })
                 .color(Some(match difficulty {
                     Some(0) => QUALITY_LOW,
                     Some(1) => QUALITY_COMMON,
@@ -833,7 +880,7 @@ impl Widget for MiniMap<'_> {
                     MarkerKind::Character => self.imgs.mmap_character,
                 })
                 .middle_of(state.ids.mmap_site_icons_bgs[i])
-                .w_h(20.0, 20.0)
+                .w_h(if cfg!(target_os = "android") { 40.0 } else { 20.0 }, if cfg!(target_os = "android") { 40.0 } else { 20.0 })
                 .color(Some(
                     super::map::marker_color(marker, self.pulse).unwrap_or(UI_HIGHLIGHT_0),
                 ))

@@ -46,6 +46,52 @@ use std::borrow::Cow;
 use specs::Entity as EcsEntity;
 use vek::{Vec2, approx::AbsDiffEq};
 
+/// Android inventory geometry (UI units; the Android UI space is
+/// 720 tall, so 1 unit = 2px on a 1440p-tall phone). Desktop bag
+/// is 424 wide with 40-unit compact slots (80px, ~23dp — too small
+/// to tap or read). Android: 560-wide panel, 6 columns of 80-unit
+/// slots (160px, ~46dp at dp 3.5) with 6.4 spacing filling a
+/// 512-unit grid; panel height stays 700 with margins clamped so
+/// it fits the 720-unit screen instead of clipping at the top.
+#[cfg(target_os = "android")]
+const BAG_W: f64 = 560.0;
+#[cfg(not(target_os = "android"))]
+const BAG_W: f64 = 424.0;
+#[cfg(target_os = "android")]
+const GRID_W: f64 = 512.0;
+#[cfg(not(target_os = "android"))]
+const GRID_W: f64 = 376.0;
+
+/// (columns, spacing, slot_size) for the bag slot grids. Android
+/// ignores the compact-slots setting: finger-sized always.
+fn bag_grid(compact_mode: bool) -> (usize, f64, f64) {
+    #[cfg(target_os = "android")]
+    {
+        let _ = compact_mode;
+        (6, 6.4, 80.0)
+    }
+    #[cfg(not(target_os = "android"))]
+    if compact_mode {
+        (9, 2.0, 40.0)
+    } else {
+        (6, 5.8, 57.8)
+    }
+}
+
+/// Clamp bag window margins on Android so the 700-tall panel fits
+/// the 720-unit UI (desktop default bottom margin 70 clipped the
+/// title/close button off the top of the phone screen).
+fn bag_margins(pos: Vec2<f64>) -> Vec2<f64> {
+    #[cfg(target_os = "android")]
+    {
+        Vec2::new(pos.x.clamp(0.0, 10.0), pos.y.clamp(0.0, 10.0))
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        pos
+    }
+}
+
 const STATS: [&str; 6] = [
     "Health",
     "Energy",
@@ -188,6 +234,7 @@ impl<'a> InventoryScroller<'a> {
             self.imgs.player_inv_frame_bag
         };
 
+        let bag_pos = bag_margins(bag_pos);
         let mut bg = Image::new(if self.show_stats {
             self.imgs.inv_bg_stats
         } else if self.show_bag_inv {
@@ -196,7 +243,7 @@ impl<'a> InventoryScroller<'a> {
             self.imgs.inv_bg_armor
         })
         .w_h(
-            424.0,
+            BAG_W,
             if self.show_bag_inv && !self.on_right {
                 548.0
             } else {
@@ -218,7 +265,7 @@ impl<'a> InventoryScroller<'a> {
             self.imgs.inv_frame
         })
         .w_h(
-            424.0,
+            BAG_W,
             if self.show_bag_inv && !self.on_right {
                 548.0
             } else {
@@ -279,7 +326,7 @@ impl<'a> InventoryScroller<'a> {
             }
         }
 
-        let grid_width = 376.0;
+        let grid_width = GRID_W;
         let grid_height = if self.show_bag_inv && !self.on_right {
             450.0 // This for the left bag
         } else if self.show_bag_inv && self.on_right {
@@ -305,9 +352,7 @@ impl<'a> InventoryScroller<'a> {
             .settings
             .interface
             .toggle_compact_item_slots;
-        let columns = if compact_mode { 9 } else { 6 };
-        let spacing = if compact_mode { 2.0 } else { 5.8 };
-        let slot_size = if compact_mode { 40.0 } else { 57.8 };
+        let (columns, spacing, slot_size) = bag_grid(compact_mode);
 
         // Bag Slots
         for event in SlotGrid::new(
@@ -357,7 +402,7 @@ impl<'a> InventoryScroller<'a> {
                 .set(state.ids.scrollbar_bg, ui);
             // Scrollbar
             Scrollbar::y_axis(state.ids.inv_alignment)
-                .thickness(5.0)
+                .thickness(if cfg!(target_os = "android") { 14.0 } else { 5.0 })
                 .h(123.0)
                 .color(UI_MAIN)
                 .middle_of(state.ids.scrollbar_bg)
@@ -371,7 +416,7 @@ impl<'a> InventoryScroller<'a> {
                 .set(state.ids.scrollbar_bg, ui);
             // Scrollbar
             Scrollbar::y_axis(state.ids.inv_alignment)
-                .thickness(5.0)
+                .thickness(if cfg!(target_os = "android") { 14.0 } else { 5.0 })
                 .h(542.0)
                 .color(UI_MAIN)
                 .middle_of(state.ids.scrollbar_bg)
@@ -388,7 +433,7 @@ impl<'a> InventoryScroller<'a> {
                 .set(state.ids.second_phase_scrollbar_bg, ui);
             // Left bag scrollbar
             Scrollbar::y_axis(state.ids.inv_alignment)
-                .thickness(5.0)
+                .thickness(if cfg!(target_os = "android") { 14.0 } else { 5.0 })
                 .h(384.0)
                 .color(UI_MAIN)
                 .middle_of(state.ids.second_phase_scrollbar_bg)
@@ -1069,7 +1114,8 @@ impl Widget for BagWindow<'_> {
         };
         let bg_frame_img = self.imgs.player_inv_frame_bag;
 
-        let mut bg = Image::new(bg_img).w_h(424.0, 700.0).color(Some(UI_MAIN));
+        let bag_pos = &bag_margins(*bag_pos);
+        let mut bg = Image::new(bg_img).w_h(BAG_W, 700.0).color(Some(UI_MAIN));
         if self.is_player && is_primary {
             bg = bg.bottom_right_with_margins_on(ui.window, bag_pos.y, bag_pos.x);
         } else if !self.is_player {
@@ -1087,7 +1133,7 @@ impl Widget for BagWindow<'_> {
         bg.set(self.bg_ids.bg, ui);
 
         Image::new(bg_frame_img)
-            .w_h(424.0, 700.0)
+            .w_h(BAG_W, 700.0)
             .middle_of(self.bg_ids.bg)
             .color(Some(UI_HIGHLIGHT_0))
             .set(self.bg_ids.bg_frame, ui);
@@ -1129,7 +1175,10 @@ impl Widget for BagWindow<'_> {
         if is_primary {
             // Close button
             if Button::image(self.imgs.close_btn)
-                .w_h(24.0, 25.0)
+                .w_h(
+                    if cfg!(target_os = "android") { 44.0 } else { 24.0 },
+                    if cfg!(target_os = "android") { 44.0 } else { 25.0 },
+                )
                 .hover_image(self.imgs.close_btn_hover)
                 .press_image(self.imgs.close_btn_press)
                 .top_right_of(self.bg_ids.bg_frame)
@@ -1153,7 +1202,10 @@ impl Widget for BagWindow<'_> {
                 self.imgs.bag_tab
             };
             if Button::image(tab_img)
-                .w_h(30.0, 30.0)
+                .w_h(
+                    if cfg!(target_os = "android") { 44.0 } else { 30.0 },
+                    if cfg!(target_os = "android") { 44.0 } else { 30.0 },
+                )
                 .right_from(state.ids.tab_anchor, tab_space / 2.0)
                 .set(state.ids.inventory_tab, ui)
                 .was_clicked()
@@ -1170,7 +1222,10 @@ impl Widget for BagWindow<'_> {
                 self.imgs.gear_tab
             };
             if Button::image(tab_img)
-                .w_h(30.0, 30.0)
+                .w_h(
+                    if cfg!(target_os = "android") { 44.0 } else { 30.0 },
+                    if cfg!(target_os = "android") { 44.0 } else { 30.0 },
+                )
                 .left_from(state.ids.tab_anchor, tab_space / 2.0)
                 .set(state.ids.gear_tab, ui)
                 .was_clicked()
@@ -1243,9 +1298,9 @@ impl Widget for BagWindow<'_> {
                     5.0,
                 )
             })
-            .title_font_size(self.fonts.cyri.scale(15))
+            .title_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 18 } else { 15 }))
             .parent(ui.window)
-            .desc_font_size(self.fonts.cyri.scale(12))
+            .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
             .font_id(self.fonts.cyri.conrod_id)
             .desc_text_color(TEXT_COLOR);
 
@@ -1261,9 +1316,9 @@ impl Widget for BagWindow<'_> {
                     5.0,
                 )
             })
-            .title_font_size(self.fonts.cyri.scale(15))
+            .title_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 18 } else { 15 }))
             .parent(ui.window)
-            .desc_font_size(self.fonts.cyri.scale(12))
+            .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
             .font_id(self.fonts.cyri.conrod_id)
             .desc_text_color(TEXT_COLOR);
 
@@ -1291,9 +1346,13 @@ impl Widget for BagWindow<'_> {
                 self.localized_strings,
                 self.item_i18n,
             )
-            .title_font_size(self.fonts.cyri.scale(20))
+            .title_font_size(self.fonts.cyri.scale(
+                if cfg!(target_os = "android") { 24 } else { 20 },
+            ))
             .parent(ui.window)
-            .desc_font_size(self.fonts.cyri.scale(12))
+            .desc_font_size(self.fonts.cyri.scale(
+                if cfg!(target_os = "android") { 16 } else { 12 },
+            ))
             .font_id(self.fonts.cyri.conrod_id)
             .desc_text_color(TEXT_COLOR);
 
@@ -1510,7 +1569,7 @@ impl Widget for InventoryMenu<'_> {
         // The grid width and item slot size are all pixel perferct in their alignment
         // However, the slot spacing has a few pixel mismatches, but shouldn't be
         // noticable
-        let grid_width = 376.0;
+        let grid_width = GRID_W;
         let grid_height = 586.0;
 
         // Alignment for Grid
@@ -1531,9 +1590,10 @@ impl Widget for InventoryMenu<'_> {
             .settings
             .interface
             .toggle_compact_item_slots;
-        let columns = if compact_mode { 9 } else { 6 };
-        let spacing = if compact_mode { 2.0 } else { 5.8 };
-        let slot_size = if compact_mode { 40.0 } else { 57.8 };
+        let (columns, spacing, slot_size) = bag_grid(compact_mode);
+        #[cfg(target_os = "android")]
+        let scroll_size = 36; // 6 cols x 6 visible rows
+        #[cfg(not(target_os = "android"))]
         let scroll_size = if compact_mode { 117 } else { 54 };
 
         // Bag Slots
@@ -1583,7 +1643,7 @@ impl Widget for InventoryMenu<'_> {
                 .set(state.ids.scrollbar_bg, ui);
             // Scrollbar
             Scrollbar::y_axis(state.ids.inv_alignment)
-                .thickness(6.0)
+                .thickness(if cfg!(target_os = "android") { 14.0 } else { 6.0 })
                 .h(530.0)
                 .color(UI_MAIN)
                 .middle_of(state.ids.scrollbar_bg)
@@ -1605,7 +1665,7 @@ impl Widget for InventoryMenu<'_> {
             } else {
                 self.tab_package.imgs.collapse_btn
             })
-            .w_h(30.0, 17.0)
+            .w_h(if cfg!(target_os = "android") { 44.0 } else { 30.0 }, if cfg!(target_os = "android") { 28.0 } else { 17.0 })
             .hover_image(if self.expanded_window {
                 self.tab_package.imgs.expand_btn_hover
             } else {
@@ -1634,7 +1694,7 @@ impl Widget for InventoryMenu<'_> {
 
         // Sort inventory button with selected mode -- middle button
         if Button::image(self.tab_package.imgs.inv_sort_selected_btn)
-            .w_h(30.0, 17.0)
+            .w_h(if cfg!(target_os = "android") { 44.0 } else { 30.0 }, if cfg!(target_os = "android") { 28.0 } else { 17.0 })
             .hover_image(self.tab_package.imgs.inv_sort_selected_btn_hover)
             .press_image(self.tab_package.imgs.inv_sort_selected_btn_press)
             .align_middle_x_of(state.ids.scroll_divider)
@@ -1660,7 +1720,7 @@ impl Widget for InventoryMenu<'_> {
 
         // Sort mode inventory button -- left button
         if Button::image(self.tab_package.imgs.inv_sort_btn)
-            .w_h(30.0, 17.0)
+            .w_h(if cfg!(target_os = "android") { 44.0 } else { 30.0 }, if cfg!(target_os = "android") { 28.0 } else { 17.0 })
             .hover_image(self.tab_package.imgs.inv_sort_btn_hover)
             .press_image(self.tab_package.imgs.inv_sort_btn_press)
             .left_from(state.ids.inventory_sort_selected, 10.0)
@@ -1713,7 +1773,7 @@ impl Widget for InventoryMenu<'_> {
             )
         };
         if Button::image(btn)
-            .w_h(32.0, 17.0)
+            .w_h(if cfg!(target_os = "android") { 44.0 } else { 32.0 }, if cfg!(target_os = "android") { 28.0 } else { 17.0 })
             .hover_image(hover)
             .press_image(press)
             .right_from(state.ids.inventory_sort_selected, 10.0)
@@ -1733,7 +1793,9 @@ impl Widget for InventoryMenu<'_> {
             .align_right_of(state.ids.scroll_divider)
             .up_from(state.ids.scroll_divider, 7.5)
             .font_id(self.tab_package.fonts.cyri.conrod_id)
-            .font_size(self.tab_package.fonts.cyri.scale(14))
+            .font_size(self.tab_package.fonts.cyri.scale(
+                if cfg!(target_os = "android") { 18 } else { 14 },
+            ))
             .color(if bag_space_percentage < 0.8 {
                 TEXT_COLOR
             } else if bag_space_percentage < 1.0 {
@@ -2118,7 +2180,7 @@ impl Widget for GearMenu<'_> {
         }
 
         // Inventory slots (filtered to equipment only)
-        let grid_width = 376.0;
+        let grid_width = GRID_W;
         let grid_height = 200.0;
 
         Rectangle::fill_with([grid_width, grid_height], color::TRANSPARENT)
@@ -2139,9 +2201,10 @@ impl Widget for GearMenu<'_> {
                 .settings
                 .interface
                 .toggle_compact_item_slots;
-            let columns = if compact_mode { 9 } else { 6 };
-            let spacing = if compact_mode { 2.0 } else { 5.8 };
-            let slot_size = if compact_mode { 40.0 } else { 57.8 };
+            let (columns, spacing, slot_size) = bag_grid(compact_mode);
+            #[cfg(target_os = "android")]
+            let scroll_size = 12; // 6 cols x 2 visible rows in 200 height
+            #[cfg(not(target_os = "android"))]
             let scroll_size = if compact_mode { 36 } else { 24 };
 
             // Bag slots

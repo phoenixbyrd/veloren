@@ -3,6 +3,7 @@ use crate::{
     game_input::GameInput,
     render::Renderer,
     settings::{ControlSettings, ControllerSettings, Settings, controller::*},
+    touch::TouchControls,
     ui,
 };
 use common_base::span;
@@ -118,6 +119,13 @@ pub enum Event {
     AnalogGameInput(AnalogGameInput),
     /// We tried to save a screenshot
     ScreenshotMessage(String),
+    /// Android: the Tutorial prompt button was tapped directly
+    /// (desktop frees the cursor and clicks it instead).
+    TutorialButton,
+    /// Android: two-finger pinch on the full map. Factor multiplies
+    /// the current map zoom; midpoint is in physical pixels and
+    /// anchors the zoom like the mouse wheel does on desktop.
+    MapPinchZoom(f64, vek::Vec2<f32>),
 }
 
 pub type MouseButton = winit::event::MouseButton;
@@ -254,6 +262,38 @@ pub struct Window {
     // saved to file, so initialized here
     pub gamelayer_mod1: bool,
     pub gamelayer_mod2: bool,
+    /// Native touch controls (fed only on Android).
+    pub touch: TouchControls,
+    /// Pointer id currently emulating the mouse in menus (Android).
+    pub touch_mouse_id: Option<u64>,
+    /// Tutorial prompt button is visible and tappable (Android);
+    /// published by the HUD each maintain.
+    pub touch_tutorial: bool,
+    /// Player is dead (death screen up); published by the HUD each
+    /// maintain so touch can show/accept the Respawn button.
+    pub touch_dead: bool,
+    /// Full map is open; published by the HUD each maintain so touch
+    /// can route two-finger pinch to map zoom.
+    pub touch_map_open: bool,
+    /// Bag/inventory is open; published by the HUD so a long-press
+    /// can act as the desktop right-click (use item).
+    pub touch_bag_open: bool,
+    /// HUD wants gameplay touch (vs menu synthetic mouse), published
+    /// each maintain; fresher than cursor_grabbed, which only updates
+    /// when an event is handled.
+    pub touch_want_grab: bool,
+    /// A conrod text field (chat/search) has keyboard capture,
+    /// published by the HUD each maintain. While typing, HUD input
+    /// handling swallows GameInputs (desktop typing semantics), so
+    /// touch routing must treat chat as an explicit modal state:
+    /// only the Chat/Menu utility buttons stay live, everything else
+    /// is synthetic mouse for the chat widget. Before android5 the
+    /// cluster stayed drawn and routed but silently dead until Chat
+    /// was tapped again.
+    pub touch_typing: bool,
+    /// True between Android Suspended and Resumed; rendering is skipped
+    /// and the wgpu surface is recreated on resume.
+    pub suspended: bool,
 }
 
 impl Window {
@@ -262,19 +302,46 @@ impl Window {
         runtime: &tokio::runtime::Runtime,
     ) -> Result<(Window, EventLoop), Error> {
         let event_loop = EventLoop::new().unwrap();
+        #[expect(deprecated)]
+        let window = Arc::new(
+            event_loop
+                .create_window(Self::window_attributes(settings))
+                .unwrap(),
+        );
+        Ok((Self::from_window(window, settings, runtime)?, event_loop))
+    }
 
+    /// Android: create the window from the active event loop on first
+    /// `Resumed`, when a native window exists.
+    pub fn new_in_active(
+        settings: &Settings,
+        runtime: &tokio::runtime::Runtime,
+        active: &winit::event_loop::ActiveEventLoop,
+    ) -> Result<Window, Error> {
+        let window = Arc::new(active.create_window(Self::window_attributes(settings)).unwrap());
+        Self::from_window(window, settings, runtime)
+    }
+
+    fn window_attributes(settings: &Settings) -> winit::window::WindowAttributes {
         let window = settings.graphics.window;
 
         #[allow(unused_mut)] //ensure no weird issues on different platforms
-        let mut attributes = winit::window::Window::default_attributes()
-            .with_title("Veloren")
-            .with_inner_size(winit::dpi::LogicalSize::new(
-                window.size[0] as f64,
-                window.size[1] as f64,
-            ))
-            .with_maximized(window.maximised);
+        let mut attributes = winit::window::Window::default_attributes().with_title("Veloren");
 
-        #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+        // On Android the surface is always the full landscape display;
+        // a desktop inner size / maximised flag must not shrink it.
+        #[cfg(not(target_os = "android"))]
+        {
+            attributes = attributes
+                .with_inner_size(winit::dpi::LogicalSize::new(
+                    window.size[0] as f64,
+                    window.size[1] as f64,
+                ))
+                .with_maximized(window.maximised);
+        }
+        let _ = window;
+
+        #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "android")))]
         {
             use winit::platform::wayland::WindowAttributesExtWayland;
             attributes = attributes.with_name("net.veloren.veloren", "veloren");
@@ -287,9 +354,14 @@ impl Window {
             attributes, false,
         );
 
-        #[expect(deprecated)]
-        let window = Arc::new(event_loop.create_window(attributes).unwrap());
+        attributes
+    }
 
+    fn from_window(
+        window: Arc<winit::window::Window>,
+        settings: &Settings,
+        runtime: &tokio::runtime::Runtime,
+    ) -> Result<Window, Error> {
         let renderer = Renderer::new(
             Arc::clone(&window),
             settings.graphics.render_mode.clone(),
@@ -335,6 +407,13 @@ impl Window {
 
         let scale_factor = window.scale_factor();
 
+        // NOTE (Android): do not call `set_ime_allowed(true)` here.
+        // winit's Android backend maps it straight to
+        // `show_soft_input`, so it fired once at startup with no text
+        // field focused and never again when one was tapped. The soft
+        // keyboard is now driven by real text-field focus; see
+        // `crate::android::sync_soft_input`.
+
         let mut this = Self {
             renderer,
             window,
@@ -367,11 +446,109 @@ impl Window {
             toggle_fullscreen: false,
             gamelayer_mod1: true,
             gamelayer_mod2: false,
+            touch: TouchControls::new(),
+            touch_mouse_id: None,
+            touch_tutorial: false,
+            touch_dead: false,
+            touch_map_open: false,
+            touch_bag_open: false,
+            touch_want_grab: true,
+            touch_typing: false,
+            suspended: false,
         };
 
+        #[cfg(not(target_os = "android"))]
         this.set_fullscreen_mode(settings.graphics.fullscreen);
+        #[cfg(target_os = "android")]
+        {
+            this.fullscreen = FullScreenSettings {
+                enabled: true,
+                ..settings.graphics.fullscreen
+            };
+        }
 
-        Ok((this, event_loop))
+        Ok(this)
+    }
+
+    /// Android lifecycle: the native window is going away. Stop
+    /// rendering and release every held touch input so nothing stays
+    /// pressed across an app switch / screen lock.
+    pub fn on_suspended(&mut self) {
+        self.suspended = true;
+        self.focused = false;
+        let events = self.touch.release_all();
+        self.events.extend(events);
+        self.touch_mouse_id = None;
+        self.renderer.set_suspended(true);
+    }
+
+    /// Android lifecycle: a new native window exists. Recreate the wgpu
+    /// surface against it and force a resize refresh for the UI.
+    pub fn on_resumed(&mut self) {
+        self.suspended = false;
+        self.focused = true;
+        self.renderer.set_suspended(false);
+        self.renderer.recreate_surface(Arc::clone(&self.window));
+        self.resized = true;
+        self.needs_refresh_resize = true;
+    }
+
+    /// Feed one Android touch event into the native touch controls
+    /// (gameplay mode, cursor grabbed). Events land in the normal
+    /// `Event` queue: InputUpdate / AnalogGameInput / CursorPan.
+    #[cfg(target_os = "android")]
+    pub fn handle_touch_controls(&mut self, touch: winit::event::Touch) {
+        use winit::event::TouchPhase;
+        let size = self.window.inner_size();
+        let size = Vec2::new(size.width as f32, size.height as f32);
+        let pos = Vec2::new(touch.location.x as f32, touch.location.y as f32);
+        let dp = self.scale_factor as f32;
+        let inset = crate::android::safe_insets();
+        let events = match touch.phase {
+            TouchPhase::Started => self
+                .touch
+                .started(touch.id, pos, size, dp, inset, self.touch_tutorial, self.touch_dead),
+            TouchPhase::Moved => self
+                .touch
+                .moved(touch.id, pos, dp, self.pan_sensitivity as f32),
+            TouchPhase::Ended | TouchPhase::Cancelled => self.touch.ended(touch.id),
+        };
+        // Chat button: no direct show_soft_input here — the HUD
+        // focuses/unfocuses the chat TextEdit when it processes the
+        // InputUpdate, publishes that focus, and the runner's
+        // sync_soft_input shows/hides to match (a direct show here
+        // also fired when the button was toggling chat *off*).
+        self.events.extend(events);
+    }
+
+    /// Android: does this physical-px position hit one of the named
+    /// utility buttons in the current touch layout? Used while chat
+    /// typing captures input, so Chat (toggle off) and Menu (Escape)
+    /// stay tappable while the rest of the screen is synthetic mouse.
+    #[cfg(target_os = "android")]
+    pub fn touch_hits_utility(&self, pos: Vec2<f32>, inputs: &[GameInput]) -> bool {
+        let size = self.window.inner_size();
+        let size = Vec2::new(size.width as f32, size.height as f32);
+        let dp = self.scale_factor as f32;
+        let inset = crate::android::safe_insets();
+        TouchControls::layout(
+            size,
+            dp,
+            inset,
+            self.touch_tutorial,
+            self.touch_dead,
+            self.touch.drawer_open,
+        )
+        .iter()
+        .any(|control| {
+            control.utility
+                && matches!(
+                    control.action,
+                    crate::touch::TouchAction::Input(input) if inputs.contains(&input)
+                )
+                && (pos.x - control.center.x).abs() <= control.half.x * 1.05
+                && (pos.y - control.center.y).abs() <= control.half.y * 1.05
+        })
     }
 
     pub fn renderer(&self) -> &Renderer { &self.renderer }
@@ -909,6 +1086,12 @@ impl Window {
 
     /// Moves cursor by an offset
     pub fn offset_cursor(&self, d: Vec2<f32>) {
+        #[cfg(target_os = "android")]
+        {
+            let _ = d;
+            return;
+        }
+        #[cfg(not(target_os = "android"))]
         if d != Vec2::zero()
             && let Err(err) = self
                 .window
@@ -930,7 +1113,21 @@ impl Window {
     pub fn grab_cursor(&mut self, grab: bool) {
         use winit::window::CursorGrabMode;
 
+        // Opening a menu (ungrab) must not leave touch inputs held.
+        if self.cursor_grabbed && !grab {
+            let events = self.touch.release_all();
+            self.events.extend(events);
+        }
         self.cursor_grabbed = grab;
+        // There is no cursor to grab or hide on Android; the flag alone
+        // switches touch between gameplay controls and menu mouse.
+        #[cfg(target_os = "android")]
+        {
+            let _ = CursorGrabMode::None;
+            return;
+        }
+        #[cfg(not(target_os = "android"))]
+        {
         self.window.set_cursor_visible(!grab);
         let res = if grab {
             self.window
@@ -943,12 +1140,16 @@ impl Window {
         if let Err(e) = res {
             error!(?e, ?grab, "Failed to toggle cursor grab");
         }
+        }
     }
 
     /// Reset the cursor position to the last position
     /// This is used when handling the CursorMoved event to maintain the cursor
     /// position when it is grabbed
     fn reset_cursor_position(&self) {
+        #[cfg(target_os = "android")]
+        return;
+        #[cfg(not(target_os = "android"))]
         if let Err(err) = self.window.set_cursor_position(self.cursor_position) {
             // Log this error once rather than every frame
             static SPAM_GUARD: std::sync::Once = std::sync::Once::new();
@@ -974,6 +1175,7 @@ impl Window {
     /// Select a video mode that fits the specified requirements
     /// Returns None if a matching video mode doesn't exist or if
     /// the current monitor can't be retrieved
+    #[cfg_attr(target_os = "android", allow(dead_code))]
     fn select_video_mode_rec(
         &self,
         resolution: [u16; 2],
@@ -1115,6 +1317,7 @@ impl Window {
         }
     }
 
+    #[cfg_attr(target_os = "android", allow(dead_code))]
     fn select_video_mode(
         &self,
         resolution: [u16; 2],
@@ -1168,6 +1371,16 @@ impl Window {
     }
 
     pub fn set_fullscreen_mode(&mut self, fullscreen: FullScreenSettings) {
+        #[cfg(target_os = "android")]
+        {
+            self.fullscreen = FullScreenSettings {
+                enabled: true,
+                ..fullscreen
+            };
+            return;
+        }
+        #[cfg(not(target_os = "android"))]
+        {
         let window = &self.window;
         self.fullscreen = fullscreen;
         window.set_fullscreen(fullscreen.enabled.then(|| match fullscreen.mode {
@@ -1191,6 +1404,7 @@ impl Window {
                 winit::window::Fullscreen::Borderless(None)
             },
         }));
+        }
     }
 
     pub fn needs_refresh_resize(&mut self) { self.needs_refresh_resize = true; }

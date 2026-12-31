@@ -407,9 +407,9 @@ impl Widget for Diary<'_> {
                 5.0,
             )
         })
-        .title_font_size(self.fonts.cyri.scale(15))
+        .title_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 18 } else { 15 }))
         .parent(ui.window)
-        .desc_font_size(self.fonts.cyri.scale(12))
+        .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
         .font_id(self.fonts.cyri.conrod_id)
         .desc_text_color(TEXT_COLOR);
 
@@ -417,13 +417,13 @@ impl Widget for Diary<'_> {
         let frame_ani = (self.pulse * 4.0/* speed factor */).cos() * 0.5 + 0.8;
 
         Image::new(self.imgs.diary_bg)
-            .w_h(1202.0, 886.0)
+            .w_h(1202.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 }, 886.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 })
             .mid_top_with_margin_on(ui.window, 5.0)
             .color(Some(UI_MAIN))
             .set(state.ids.bg, ui);
 
         Image::new(self.imgs.diary_frame)
-            .w_h(1202.0, 886.0)
+            .w_h(1202.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 }, 886.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 })
             .middle_of(state.ids.bg)
             .color(Some(UI_HIGHLIGHT_0))
             .set(state.ids.frame, ui);
@@ -436,7 +436,7 @@ impl Widget for Diary<'_> {
 
         // X-Button
         if Button::image(self.imgs.close_btn)
-            .w_h(24.0, 25.0)
+            .w_h(if cfg!(target_os = "android") { 44.0 } else { 24.0 }, if cfg!(target_os = "android") { 44.0 } else { 25.0 })
             .hover_image(self.imgs.close_btn_hover)
             .press_image(self.imgs.close_btn_press)
             .top_right_with_margins_on(state.ids.frame, 0.0, 0.0)
@@ -455,8 +455,8 @@ impl Widget for Diary<'_> {
             .set(state.ids.title, ui);
 
         // Content Alignment
-        Rectangle::fill_with([599.0 * 2.0, 419.0 * 2.0], color::TRANSPARENT)
-            .mid_top_with_margin_on(state.ids.frame, 46.0)
+        Rectangle::fill_with([599.0 * 2.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 }, 419.0 * 2.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 }], color::TRANSPARENT)
+            .mid_top_with_margin_on(state.ids.frame, if cfg!(target_os = "android") { 37.0 } else { 46.0 })
             .set(state.ids.content_align, ui);
 
         // Contents
@@ -689,7 +689,7 @@ impl Widget for Diary<'_> {
                 } else {
                     self.imgs.checkbox_checked
                 })
-                .w_h(18.0, 18.0)
+                .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
                 .hover_image(if !exp_selected {
                     self.imgs.checkbox_mo
                 } else {
@@ -713,7 +713,7 @@ impl Widget for Diary<'_> {
 
                 Text::new(&self.localized_strings.get_msg("hud-skill-set_as_exp_bar"))
                     .right_from(state.ids.active_bar_checkbox, 10.0)
-                    .font_size(self.fonts.cyri.scale(14))
+                    .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                     .font_id(self.fonts.cyri.conrod_id)
                     .graphics_for(state.ids.active_bar_checkbox)
                     .color(TEXT_COLOR)
@@ -728,7 +728,7 @@ impl Widget for Diary<'_> {
                     Text::new(&exp_txt)
                         .mid_top_with_margin_on(state.ids.exp_bar_frame, 47.0)
                         .font_id(self.fonts.cyri.conrod_id)
-                        .font_size(self.fonts.cyri.scale(14))
+                        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                         .color(TEXT_COLOR)
                         .graphics_for(state.ids.exp_bar_frame)
                         .set(state.ids.exp_bar_txt, ui);
@@ -1156,7 +1156,7 @@ impl Widget for Diary<'_> {
                     Text::new(&ability_desc)
                         .top_left_with_margins_on(state.ids.abilities[id_index], 40.0, 110.0)
                         .font_id(self.fonts.cyri.conrod_id)
-                        .font_size(self.fonts.cyri.scale(13))
+                        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 13 }))
                         .color(TEXT_COLOR)
                         .w(text_width)
                         .graphics_for(state.ids.abilities[id_index])

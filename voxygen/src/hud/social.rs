@@ -136,13 +136,14 @@ impl Widget for Social<'_> {
                 5.0,
             )
         })
-        .title_font_size(self.fonts.cyri.scale(15))
+        .title_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 18 } else { 15 }))
         .parent(ui.window)
-        .desc_font_size(self.fonts.cyri.scale(12))
+        .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
         .font_id(self.fonts.cyri.conrod_id)
         .desc_text_color(TEXT_COLOR);
 
-        let social_pos = self.global_state.settings.hud_position.social;
+        let mut social_pos = self.global_state.settings.hud_position.social;
+        if cfg!(target_os = "android") { social_pos.y = social_pos.y.min(250.0); }
         let social_window_size = Vec2::new(310.0, 460.0);
 
         // Window BG
@@ -166,7 +167,7 @@ impl Widget for Social<'_> {
             .set(state.ids.icon, ui);
         // X-Button
         if Button::image(self.imgs.close_btn)
-            .w_h(24.0, 25.0)
+            .w_h(if cfg!(target_os = "android") { 44.0 } else { 24.0 }, if cfg!(target_os = "android") { 44.0 } else { 25.0 })
             .hover_image(self.imgs.close_btn_hover)
             .press_image(self.imgs.close_btn_press)
             .top_right_with_margins_on(state.ids.bg, 0.0, 0.0)
@@ -200,7 +201,7 @@ impl Widget for Social<'_> {
             .scroll_kids_vertically()
             .set(state.ids.online_align, ui);
         Scrollbar::y_axis(state.ids.online_align)
-            .thickness(4.0)
+            .thickness(if cfg!(target_os = "android") { 14.0 } else { 4.0 })
             .color(Color::Rgba(0.79, 1.09, 1.09, 0.0))
             .set(state.ids.scrollbar, ui);
 
@@ -208,13 +209,13 @@ impl Widget for Social<'_> {
         Text::new(&self.localized_strings.get_msg("hud-social-online"))
             .bottom_left_with_margins_on(state.ids.frame, 18.0, 10.0)
             .font_id(self.fonts.cyri.conrod_id)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .color(TEXT_COLOR)
             .set(state.ids.online_txt, ui);
         Text::new(&player_count.to_string())
             .right_from(state.ids.online_txt, 5.0)
             .font_id(self.fonts.cyri.conrod_id)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .color(TEXT_COLOR)
             .set(state.ids.online_no, ui);
         // Adjust widget_id struct vec length to player count
@@ -322,7 +323,7 @@ impl Widget for Social<'_> {
             } else {
                 self.imgs.selection_press
             })
-            .w_h(256.0, 20.0)
+            .w_h(256.0, if cfg!(target_os = "android") { 44.0 } else { 20.0 })
             .image_color(color::rgba(1.0, 0.82, 0.27, 1.0));
             let button = if i == 0 {
                 button.mid_top_with_margin_on(state.ids.online_align, 1.0)
@@ -331,7 +332,7 @@ impl Widget for Social<'_> {
             };
             if button
                 .label(&name_text_length_limited)
-                .label_font_size(self.fonts.cyri.scale(14))
+                .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                 .label_y(conrod_core::position::Relative::Scalar(1.0))
                 .label_font_id(self.fonts.cyri.conrod_id)
                 .label_color(TEXT_COLOR)
@@ -368,7 +369,7 @@ impl Widget for Social<'_> {
             // Moderator Badge
             if player_info.is_moderator {
                 Image::new(self.imgs.chat_moderator_badge)
-                    .w_h(20.0, 20.0)
+                    .w_h(if cfg!(target_os = "android") { 40.0 } else { 20.0 }, if cfg!(target_os = "android") { 40.0 } else { 20.0 })
                     .right_from(state.ids.player_names[i], 0.0)
                     .with_tooltip(
                         self.tooltip_manager,
@@ -387,7 +388,7 @@ impl Widget for Social<'_> {
                 .is_some_and(|character_info| matches!(character_info.battle_mode, BattleMode::PvP))
             {
                 Image::new(self.imgs.player_pvp)
-                    .w_h(20.0, 20.0)
+                    .w_h(if cfg!(target_os = "android") { 40.0 } else { 20.0 }, if cfg!(target_os = "android") { 40.0 } else { 20.0 })
                     .left_from(state.ids.player_names[i], 0.0)
                     .with_tooltip(
                         self.tooltip_manager,
@@ -526,7 +527,7 @@ impl Widget for Social<'_> {
                 .top_left_with_margins_on(state.ids.player_search_icon, -1.0, 22.0)
                 .w_h(215.0, 20.0)
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(14))
+                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                 .color(TEXT_COLOR)
                 .set(state.ids.player_search_input, ui)
         {
@@ -547,9 +548,9 @@ impl Widget for Social<'_> {
                 5.0,
             )
         })
-        .title_font_size(self.fonts.cyri.scale(15))
+        .title_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 18 } else { 15 }))
         .parent(ui.window)
-        .desc_font_size(self.fonts.cyri.scale(12))
+        .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
         .font_id(self.fonts.cyri.conrod_id)
         .desc_text_color(TEXT_COLOR);
 

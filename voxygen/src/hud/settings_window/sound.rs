@@ -121,7 +121,7 @@ impl Widget for Sound<'_> {
             .parent(state.ids.window)
             .set(state.ids.window_r, ui);
         Scrollbar::y_axis(state.ids.window)
-            .thickness(5.0)
+            .thickness(if cfg!(target_os = "android") { 14.0 } else { 5.0 })
             .rgba(0.33, 0.33, 0.33, 1.0)
             .set(state.ids.window_scrollbar, ui);
 
@@ -134,7 +134,7 @@ impl Widget for Sound<'_> {
         // Master Volume
         Text::new(&self.localized_strings.get_msg("hud-settings-master_volume"))
             .top_left_with_margins_on(state.ids.window, 10.0, 10.0)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.master_volume_text, ui);
@@ -144,7 +144,7 @@ impl Widget for Sound<'_> {
             self.imgs.button_mute,
             self.imgs.button_muted,
         )
-        .w_h(24.0, 25.0)
+        .w_h(if cfg!(target_os = "android") { 44.0 } else { 24.0 }, if cfg!(target_os = "android") { 44.0 } else { 25.0 })
         .down_from(state.ids.master_volume_text, 10.0)
         .hover_images(self.imgs.button_mute_hover, self.imgs.button_muted_hover)
         .press_images(self.imgs.button_mute_press, self.imgs.button_muted_press)
@@ -160,7 +160,7 @@ impl Widget for Sound<'_> {
             self.imgs.slider_indicator,
             self.imgs.slider,
         )
-        .w_h(104.0, 22.0)
+        .w_h(104.0, if cfg!(target_os = "android") { 40.0 } else { 22.0 })
         .right_from(state.ids.master_volume_muted, 8.0)
         .track_breadth(12.0)
         .slider_length(10.0)
@@ -175,7 +175,7 @@ impl Widget for Sound<'_> {
             self.global_state.settings.audio.master_volume.volume * 100.0
         ))
         .right_from(state.ids.master_volume_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.master_volume_number, ui);
@@ -187,7 +187,7 @@ impl Widget for Sound<'_> {
                 .get_msg("hud-settings-inactive_master_volume_perc"),
         )
         .down_from(state.ids.master_volume_muted, 10.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.inactive_master_volume_text, ui);
@@ -201,7 +201,7 @@ impl Widget for Sound<'_> {
             self.imgs.button_mute,
             self.imgs.button_muted,
         )
-        .w_h(24.0, 25.0)
+        .w_h(if cfg!(target_os = "android") { 44.0 } else { 24.0 }, if cfg!(target_os = "android") { 44.0 } else { 25.0 })
         .down_from(state.ids.inactive_master_volume_text, 10.0)
         .hover_images(self.imgs.button_mute_hover, self.imgs.button_muted_hover)
         .press_images(self.imgs.button_mute_press, self.imgs.button_muted_press)
@@ -228,7 +228,7 @@ impl Widget for Sound<'_> {
             self.imgs.slider_indicator,
             self.imgs.slider,
         )
-        .w_h(104.0, 22.0)
+        .w_h(104.0, if cfg!(target_os = "android") { 40.0 } else { 22.0 })
         .right_from(state.ids.inactive_master_volume_muted, 8.0)
         .track_breadth(12.0)
         .slider_length(10.0)
@@ -248,7 +248,7 @@ impl Widget for Sound<'_> {
                 * 100.0
         ))
         .right_from(state.ids.inactive_master_volume_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .color(non_master_volume_text_color)
         .set(state.ids.inactive_master_volume_number, ui);
@@ -256,7 +256,7 @@ impl Widget for Sound<'_> {
         // Music Volume
         Text::new(&self.localized_strings.get_msg("hud-settings-music_volume"))
             .down_from(state.ids.inactive_master_volume_muted, 10.0)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.music_volume_text, ui);
@@ -266,7 +266,7 @@ impl Widget for Sound<'_> {
             self.imgs.button_mute,
             self.imgs.button_muted,
         )
-        .w_h(24.0, 25.0)
+        .w_h(if cfg!(target_os = "android") { 44.0 } else { 24.0 }, if cfg!(target_os = "android") { 44.0 } else { 25.0 })
         .down_from(state.ids.music_volume_text, 10.0)
         .hover_images(self.imgs.button_mute_hover, self.imgs.button_muted_hover)
         .press_images(self.imgs.button_mute_press, self.imgs.button_muted_press)
@@ -282,7 +282,7 @@ impl Widget for Sound<'_> {
             self.imgs.slider_indicator,
             self.imgs.slider,
         )
-        .w_h(104.0, 22.0)
+        .w_h(104.0, if cfg!(target_os = "android") { 40.0 } else { 22.0 })
         .right_from(state.ids.music_volume_muted, 8.0)
         .track_breadth(12.0)
         .slider_length(10.0)
@@ -297,7 +297,7 @@ impl Widget for Sound<'_> {
             self.global_state.settings.audio.music_volume.volume * 100.0
         ))
         .right_from(state.ids.music_volume_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .color(non_master_volume_text_color)
         .set(state.ids.music_volume_number, ui);
@@ -309,7 +309,7 @@ impl Widget for Sound<'_> {
                 .get_msg("hud-settings-sound_effect_volume"),
         )
         .down_from(state.ids.music_volume_muted, 10.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.sfx_volume_text, ui);
@@ -319,7 +319,7 @@ impl Widget for Sound<'_> {
             self.imgs.button_mute,
             self.imgs.button_muted,
         )
-        .w_h(24.0, 25.0)
+        .w_h(if cfg!(target_os = "android") { 44.0 } else { 24.0 }, if cfg!(target_os = "android") { 44.0 } else { 25.0 })
         .down_from(state.ids.sfx_volume_text, 10.0)
         .hover_images(self.imgs.button_mute_hover, self.imgs.button_muted_hover)
         .press_images(self.imgs.button_mute_press, self.imgs.button_muted_press)
@@ -335,7 +335,7 @@ impl Widget for Sound<'_> {
             self.imgs.slider_indicator,
             self.imgs.slider,
         )
-        .w_h(104.0, 22.0)
+        .w_h(104.0, if cfg!(target_os = "android") { 40.0 } else { 22.0 })
         .right_from(state.ids.sfx_volume_muted, 8.0)
         .track_breadth(12.0)
         .slider_length(10.0)
@@ -350,7 +350,7 @@ impl Widget for Sound<'_> {
             self.global_state.settings.audio.sfx_volume.volume * 100.0
         ))
         .right_from(state.ids.sfx_volume_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .color(non_master_volume_text_color)
         .set(state.ids.sfx_volume_number, ui);
@@ -362,7 +362,7 @@ impl Widget for Sound<'_> {
                 .get_msg("hud-settings-instrument_volume"),
         )
         .down_from(state.ids.sfx_volume_muted, 10.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.instrument_volume_text, ui);
@@ -376,7 +376,7 @@ impl Widget for Sound<'_> {
             },
             self.imgs.button_muted,
         )
-        .w_h(24.0, 25.0)
+        .w_h(if cfg!(target_os = "android") { 44.0 } else { 24.0 }, if cfg!(target_os = "android") { 44.0 } else { 25.0 })
         .down_from(state.ids.instrument_volume_text, 10.0)
         .hover_images(self.imgs.button_mute_hover, self.imgs.button_muted_hover)
         .press_images(self.imgs.button_mute_press, self.imgs.button_muted_press)
@@ -392,7 +392,7 @@ impl Widget for Sound<'_> {
             self.imgs.slider_indicator,
             self.imgs.slider,
         )
-        .w_h(104.0, 22.0)
+        .w_h(104.0, if cfg!(target_os = "android") { 40.0 } else { 22.0 })
         .right_from(state.ids.instrument_volume_muted, 8.0)
         .track_breadth(12.0)
         .slider_length(10.0)
@@ -407,7 +407,7 @@ impl Widget for Sound<'_> {
             self.global_state.settings.audio.instrument_volume.volume * 100.0
         ))
         .right_from(state.ids.instrument_volume_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .color(non_master_volume_text_color)
         .set(state.ids.instrument_volume_number, ui);
@@ -419,7 +419,7 @@ impl Widget for Sound<'_> {
                 .get_msg("hud-settings-ambience_volume"),
         )
         .down_from(state.ids.instrument_volume_muted, 10.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.ambience_volume_text, ui);
@@ -429,7 +429,7 @@ impl Widget for Sound<'_> {
             self.imgs.button_mute,
             self.imgs.button_muted,
         )
-        .w_h(24.0, 25.0)
+        .w_h(if cfg!(target_os = "android") { 44.0 } else { 24.0 }, if cfg!(target_os = "android") { 44.0 } else { 25.0 })
         .down_from(state.ids.ambience_volume_text, 10.0)
         .hover_images(self.imgs.button_mute_hover, self.imgs.button_muted_hover)
         .press_images(self.imgs.button_mute_press, self.imgs.button_muted_press)
@@ -445,7 +445,7 @@ impl Widget for Sound<'_> {
             self.imgs.slider_indicator,
             self.imgs.slider,
         )
-        .w_h(104.0, 22.0)
+        .w_h(104.0, if cfg!(target_os = "android") { 40.0 } else { 22.0 })
         .right_from(state.ids.ambience_volume_muted, 8.0)
         .track_breadth(12.0)
         .slider_length(10.0)
@@ -460,14 +460,14 @@ impl Widget for Sound<'_> {
             self.global_state.settings.audio.ambience_volume.volume * 100.0
         ))
         .right_from(state.ids.ambience_volume_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .color(non_master_volume_text_color)
         .set(state.ids.ambience_volume_number, ui);
 
         // Toggle rain ambience
         Text::new(&self.localized_strings.get_msg("hud-settings-rain_ambience"))
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .font_id(self.fonts.cyri.conrod_id)
             .right_from(state.ids.rain_ambience_checkbox, 10.0)
             .color(TEXT_COLOR)
@@ -478,7 +478,7 @@ impl Widget for Sound<'_> {
             self.imgs.checkbox,
             self.imgs.checkbox_checked,
         )
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .down_from(state.ids.ambience_volume_muted, 10.0)
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -494,7 +494,7 @@ impl Widget for Sound<'_> {
                 .localized_strings
                 .get_msg("hud-settings-indoor_ambience"),
         )
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .right_from(state.ids.indoor_ambience_checkbox, 10.0)
         .color(TEXT_COLOR)
@@ -505,7 +505,7 @@ impl Widget for Sound<'_> {
             self.imgs.checkbox,
             self.imgs.checkbox_checked,
         )
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .down_from(state.ids.rain_ambience_checkbox, 10.0)
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -518,7 +518,7 @@ impl Widget for Sound<'_> {
         // Music spacing
         Text::new(&self.localized_strings.get_msg("hud-settings-music_spacing"))
             .down_from(state.ids.indoor_ambience_checkbox, 10.0)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.music_spacing_text, ui);
@@ -530,7 +530,7 @@ impl Widget for Sound<'_> {
             self.imgs.slider_indicator,
             self.imgs.slider,
         )
-        .w_h(104.0, 22.0)
+        .w_h(104.0, if cfg!(target_os = "android") { 40.0 } else { 22.0 })
         .down_from(state.ids.music_spacing_text, 10.0)
         .x_align_to(state.ids.ambience_volume_slider, Align::Start)
         .track_breadth(12.0)
@@ -546,7 +546,7 @@ impl Widget for Sound<'_> {
             self.global_state.settings.audio.music_spacing
         ))
         .right_from(state.ids.music_spacing_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.music_spacing_number, ui);
@@ -556,7 +556,7 @@ impl Widget for Sound<'_> {
         Text::new(&self.localized_strings.get_msg("hud-settings-sfx_channels"))
             .down_from(state.ids.music_spacing_number, 10.0)
             .x_align_to(state.ids.music_spacing_text, Align::Start)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.sfx_channels_label, ui);
@@ -599,7 +599,7 @@ impl Widget for Sound<'_> {
         ];
 
         if let Some(clicked) = DropDownList::new(&num_sfx_setting_list_shown, current)
-            .w_h(150.0, 22.0)
+            .w_h(150.0, if cfg!(target_os = "android") { 40.0 } else { 22.0 })
             .color(MENU_BG)
             .label_color(TEXT_COLOR)
             .label_font_id(self.fonts.cyri.conrod_id)
@@ -617,7 +617,7 @@ impl Widget for Sound<'_> {
         // let audio = &self.global_state.audio;
 
         // Text::new(&self.localized_strings.get_msg("hud-settings-combat_music"))
-        //     .font_size(self.fonts.cyri.scale(14))
+        //     .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         //     .font_id(self.fonts.cyri.conrod_id)
         //     .down_from(state.ids.music_spacing_slider, 10.0)
         //     .x_align_to(state.ids.music_spacing_text, Align::Start)
@@ -629,7 +629,7 @@ impl Widget for Sound<'_> {
         //     self.imgs.checkbox,
         //     self.imgs.checkbox_checked,
         // )
-        // .w_h(18.0, 18.0)
+        // .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         // .right_from(state.ids.combat_music_toggle_label, 10.0)
         // .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         // .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -643,7 +643,7 @@ impl Widget for Sound<'_> {
         // let device_list = self.global_state.audio.get_device_list();
         // Text::new(&self.localized_strings.get_msg("hud.settings.audio_device"))
         //     .down_from(state.ids.music_spacing_number, 10.0)
-        //     .font_size(self.fonts.cyri.scale(14))
+        //     .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         //     .font_id(self.fonts.cyri.conrod_id)
         //     .color(TEXT_COLOR)
         //     .set(state.ids.audio_device_text, ui);
@@ -652,7 +652,7 @@ impl Widget for Sound<'_> {
         // let selected = device_list.iter().position(|d| d == device);
 
         //if let Some(clicked) = DropDownList::new(&device_list, selected)
-        //    .w_h(400.0, 22.0)
+        //    .w_h(400.0, if cfg!(target_os = "android") { 40.0 } else { 22.0 })
         //    .color(MENU_BG)
         //    .label_color(TEXT_COLOR)
         //    .label_font_id(self.fonts.universal.conrod_id)
@@ -671,7 +671,7 @@ impl Widget for Sound<'_> {
             .down_from(state.ids.sfx_channels_list, 12.0)
             .x_align_to(state.ids.ambience_volume_text, Align::Start)
             .label(&self.localized_strings.get_msg("hud-settings-reset_sound"))
-            .label_font_size(self.fonts.cyri.scale(14))
+            .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .label_color(TEXT_COLOR)
             .label_font_id(self.fonts.cyri.conrod_id)
             .label_y(Relative::Scalar(2.0))

@@ -9,7 +9,7 @@ pub use cache::{Font, FontId, RawFont, load_font};
 pub use graphic::{Id, Rotation};
 pub use iced::Event;
 pub use renderer::{IcedRenderer, style};
-pub use winit::{Clipboard, window_event};
+pub use winit::{Clipboard, window_event, window_events};
 
 use super::{
     graphic::{self, Graphic},
@@ -176,6 +176,11 @@ impl IcedUi {
         // TODO: convert to f32 at source
         let window_size = self.scale.scaled_resolution().map(|e| e as f32);
 
+        // Per-frame text-field focus signal for the Android soft
+        // keyboard: the text_input widget's draw sets this if any
+        // iced text field is focused this frame.
+        self.renderer.text_input_focused = false;
+
         span!(guard, "build user_interface");
         let mut user_interface = UserInterface::build(
             root,
@@ -206,6 +211,12 @@ impl IcedUi {
         drop(guard);
 
         self.cache = Some(user_interface.into_cache());
+
+        #[cfg(target_os = "android")]
+        crate::android::set_text_focus(
+            crate::android::TextFocusSource::Iced,
+            self.renderer.text_input_focused,
+        );
 
         self.renderer.draw(primitive, renderer, pool);
 

@@ -167,9 +167,20 @@ impl Widget for Overitem<'_> {
                     .iter()
                     .map(|(input, action, color)| {
                         let output = if let Some(input) = input {
-                            match self.global_state.settings.controls.get_binding(*input) {
-                                Some(binding) => format!("{} {action}", binding.display_string()),
-                                None => format!("{} {action}", icon_utils::UNBOUND_KEY),
+                            let android_label = if cfg!(target_os = "android") {
+                                crate::touch::button_label(*input)
+                            } else {
+                                None
+                            };
+                            if let Some(label) = android_label {
+                                format!("{label} {action}")
+                            } else {
+                                match self.global_state.settings.controls.get_binding(*input) {
+                                    Some(binding) => {
+                                        format!("{} {action}", binding.display_string())
+                                    },
+                                    None => format!("{} {action}", icon_utils::UNBOUND_KEY),
+                                }
                             }
                         } else {
                             action.to_string()

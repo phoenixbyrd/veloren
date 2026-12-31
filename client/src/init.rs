@@ -73,6 +73,88 @@ pub enum ClientInitStage {
 /// Use this to get the "token_or_username" which is required by a server, token
 /// if auth is used, username if it runs without auth.
 /// NOTE: only call it if you trust the auth_provider!
+
+/// Android: `authc::AuthClient::new` loads native roots via
+/// rustls-native-certs, which finds none on Android ("no native
+/// root CA certificates found"). Build the same hyper-rustls
+/// connector with roots parsed from the Android system CA store
+/// and hand it to `AuthClient::with_client`. Desktop unchanged.
+#[cfg(target_os = "android")]
+fn android_auth_client(
+    scheme: authc::Scheme,
+    authority: authc::Authority,
+) -> Result<authc::AuthClient, authc::AuthClientError> {
+    fn b64_decode(input: &str) -> Option<Vec<u8>> {
+        let mut table = [255u8; 256];
+        for (i, c) in b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+            .iter()
+            .enumerate()
+        {
+            table[*c as usize] = i as u8;
+        }
+        let mut out = Vec::new();
+        let mut acc = 0u32;
+        let mut bits = 0u32;
+        for c in input.bytes() {
+            if c == b'=' {
+                break;
+            }
+            let v = table[c as usize];
+            if v == 255 {
+                continue;
+            }
+            acc = (acc << 6) | v as u32;
+            bits += 6;
+            if bits >= 8 {
+                bits -= 8;
+                out.push((acc >> bits) as u8);
+            }
+        }
+        Some(out)
+    }
+
+    let mut roots = rustls::RootCertStore::empty();
+    let mut parsed = 0usize;
+    if let Ok(entries) = std::fs::read_dir("/system/etc/security/cacerts") {
+        for entry in entries.flatten() {
+            let Ok(pem) = std::fs::read_to_string(entry.path()) else {
+                continue;
+            };
+            for block in pem.split("-----BEGIN CERTIFICATE-----").skip(1) {
+                let Some(end) = block.find("-----END CERTIFICATE-----") else {
+                    continue;
+                };
+                if let Some(der) = b64_decode(&block[..end]) {
+                    let (added, _) = roots.add_parsable_certificates([
+                        rustls::pki_types::CertificateDer::from(der),
+                    ]);
+                    parsed += added;
+                }
+            }
+        }
+    }
+    tracing::info!("android auth TLS: loaded {parsed} root CA certificates from system store");
+    if parsed == 0 {
+        return Err(authc::AuthClientError::CertificateLoad(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            "no root CA certificates in /system/etc/security/cacerts",
+        )));
+    }
+    let tls = rustls::ClientConfig::builder()
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    let https = hyper_rustls::HttpsConnectorBuilder::new()
+        .with_tls_config(tls)
+        .https_or_http()
+        .enable_http1()
+        .build();
+    let client = hyper_util::client::legacy::Client::builder(
+        hyper_util::rt::TokioExecutor::new(),
+    )
+    .build::<_, http_body_util::Full<bytes::Bytes>>(https);
+    authc::AuthClient::with_client(scheme, authority, client)
+}
+
 pub(crate) async fn resolve_token_or_username(
     credentials: Credentials,
     trusted_auth_provider: &Option<String>,
@@ -96,7 +178,11 @@ pub(crate) async fn resolve_token_or_username(
                     Err(_) => return Err(Error::AuthServerUrlInvalid(addr.to_string())),
                 };
 
-                Ok(authc::AuthClient::new(scheme, authority)?
+                #[cfg(target_os = "android")]
+                let auth_client = android_auth_client(scheme, authority)?;
+                #[cfg(not(target_os = "android"))]
+                let auth_client = authc::AuthClient::new(scheme, authority)?;
+                Ok(auth_client
                     .sign_in(username, password)
                     .await?
                     .serialize())

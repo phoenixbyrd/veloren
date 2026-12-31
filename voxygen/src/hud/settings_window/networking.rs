@@ -97,7 +97,7 @@ impl Widget for Networking<'_> {
         // View Distance
         Text::new(&self.localized_strings.get_msg("hud-settings-view_distance"))
             .top_left_with_margins_on(state.ids.window, 10.0, 10.0)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.terrain_vd_text, ui);
@@ -111,7 +111,7 @@ impl Widget for Networking<'_> {
             self.imgs.slider_indicator,
             self.imgs.slider,
         )
-        .w_h(104.0, 22.0)
+        .w_h(104.0, if cfg!(target_os = "android") { 40.0 } else { 22.0 })
         .down_from(state.ids.terrain_vd_text, 8.0)
         .track_breadth(12.0)
         .slider_length(10.0)
@@ -128,7 +128,7 @@ impl Widget for Networking<'_> {
             format!("{terrain_view_distance} ({server_view_distance_limit})")
         })
         .right_from(state.ids.terrain_vd_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.terrain_vd_value, ui);
@@ -140,7 +140,7 @@ impl Widget for Networking<'_> {
                 .get_msg("hud-settings-entity_view_distance"),
         )
         .down_from(state.ids.terrain_vd_slider, 10.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.entity_vd_text, ui);
@@ -157,7 +157,7 @@ impl Widget for Networking<'_> {
             self.imgs.slider_indicator,
             self.imgs.slider,
         )
-        .w_h(104.0, 22.0)
+        .w_h(104.0, if cfg!(target_os = "android") { 40.0 } else { 22.0 })
         .down_from(state.ids.entity_vd_text, 8.0)
         .track_breadth(12.0)
         .slider_length(10.0)
@@ -174,7 +174,7 @@ impl Widget for Networking<'_> {
             format!("{entity_view_distance} ({soft_entity_vd_max})")
         })
         .right_from(state.ids.entity_vd_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.entity_vd_value, ui);
@@ -186,7 +186,7 @@ impl Widget for Networking<'_> {
                 .get_msg("hud-settings-player_physics_behavior"),
         )
         .down_from(state.ids.entity_vd_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.player_physics_behavior_text, ui);
@@ -224,7 +224,7 @@ impl Widget for Networking<'_> {
                 .localized_strings
                 .get_msg("hud-settings-lossy_terrain_compression"),
         )
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .right_from(state.ids.player_physics_behavior_text, 64.0)
         .color(TEXT_COLOR)
@@ -238,7 +238,7 @@ impl Widget for Networking<'_> {
             self.imgs.checkbox,
             self.imgs.checkbox_checked,
         )
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .right_from(state.ids.lossy_terrain_compression_label, 10.0)
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -279,7 +279,7 @@ impl Widget for Networking<'_> {
                 self.imgs.checkbox,
                 self.imgs.checkbox_checked,
             )
-            .w_h(18.0, 18.0)
+            .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
             .down_from(state.ids.third_party_integrations_title, 8.0)
             .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
             .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -307,7 +307,7 @@ impl Widget for Networking<'_> {
                     .get_msg("hud-settings-enable_discord_integration"),
             )
             .right_from(state.ids.enable_discord_integration_button, 10.0)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .font_id(self.fonts.cyri.conrod_id)
             .graphics_for(state.ids.enable_discord_integration_button)
             .color(TEXT_COLOR)

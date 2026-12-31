@@ -385,7 +385,7 @@ impl Widget for Crafting<'_> {
         )
         .title_font_size(self.fonts.cyri.scale(20))
         .parent(ui.window)
-        .desc_font_size(self.fonts.cyri.scale(12))
+        .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
         .font_id(self.fonts.cyri.conrod_id)
         .desc_text_color(TEXT_COLOR);
         // Tab tooltips
@@ -401,13 +401,14 @@ impl Widget for Crafting<'_> {
                 5.0,
             )
         })
-        .title_font_size(self.fonts.cyri.scale(15))
+        .title_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 18 } else { 15 }))
         .parent(ui.window)
-        .desc_font_size(self.fonts.cyri.scale(12))
+        .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
         .font_id(self.fonts.cyri.conrod_id)
         .desc_text_color(TEXT_COLOR);
 
-        let crafting_pos = self.global_state.settings.hud_position.crafting;
+        let mut crafting_pos = self.global_state.settings.hud_position.crafting;
+        if cfg!(target_os = "android") { crafting_pos.y = crafting_pos.y.min(250.0); } // fit 720 UI, close visible
         let crafting_window_size = Vec2::new(470.0, 460.0);
 
         // Window
@@ -432,7 +433,7 @@ impl Widget for Crafting<'_> {
 
         // Close Button
         if Button::image(self.imgs.close_btn)
-            .w_h(24.0, 25.0)
+            .w_h(if cfg!(target_os = "android") { 44.0 } else { 24.0 }, if cfg!(target_os = "android") { 44.0 } else { 25.0 })
             .hover_image(self.imgs.close_btn_hover)
             .press_image(self.imgs.close_btn_press)
             .top_right_with_margins_on(state.ids.window, 0.0, 0.0)
@@ -859,7 +860,7 @@ impl Widget for Crafting<'_> {
                 } else {
                     TEXT_GRAY_COLOR
                 })
-                .font_size(self.fonts.cyri.scale(12))
+                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
                 .font_id(self.fonts.cyri.conrod_id)
                 .w(163.0)
                 .mid_top_with_margin_on(state.ids.recipe_list_btns[i], 3.0)
@@ -1000,7 +1001,7 @@ impl Widget for Crafting<'_> {
             Text::new(title)
                 .mid_top_with_margin_on(state.ids.align_ing, -22.0)
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(14))
+                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                 .color(TEXT_COLOR)
                 .parent(state.ids.window)
                 .set(state.ids.title_ing, ui);
@@ -1050,7 +1051,7 @@ impl Widget for Crafting<'_> {
                 selected_content_scale: 1.067,
                 amount_font: self.fonts.cyri.conrod_id,
                 amount_margins: Vec2::new(-4.0, 0.0),
-                amount_font_size: self.fonts.cyri.scale(12),
+                amount_font_size: self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }),
                 amount_text_color: TEXT_COLOR,
                 content_source: self.inventory,
                 image_source: self.item_imgs,
@@ -1387,7 +1388,7 @@ impl Widget for Crafting<'_> {
                         .w_h(55.0, 55.0)
                         .label(&name)
                         .label_color(TEXT_COLOR)
-                        .label_font_size(self.fonts.cyri.scale(14))
+                        .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                         .label_font_id(self.fonts.cyri.conrod_id)
                         .label_y(conrod_core::position::Relative::Scalar(-64.0))
                         .label_x(conrod_core::position::Relative::Scalar(0.0))
@@ -1446,7 +1447,7 @@ impl Widget for Crafting<'_> {
                     .w_h(55.0, 55.0)
                     .label(&output_text)
                     .label_color(TEXT_COLOR)
-                    .label_font_size(self.fonts.cyri.scale(14))
+                    .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                     .label_font_id(self.fonts.cyri.conrod_id)
                     .label_y(conrod_core::position::Relative::Scalar(-24.0))
                     .label_x(conrod_core::position::Relative::Scalar(24.0))
@@ -1619,7 +1620,7 @@ impl Widget for Crafting<'_> {
 
                     // Repair equipped button
                     if Button::image(self.imgs.button)
-                        .w_h(105.0, 25.0)
+                        .w_h(105.0, if cfg!(target_os = "android") { 48.0 } else { 25.0 })
                         .hover_image(btn_image_hover)
                         .press_image(btn_image_press)
                         .label(
@@ -1629,7 +1630,7 @@ impl Widget for Crafting<'_> {
                         )
                         .label_y(conrod_core::position::Relative::Scalar(1.0))
                         .label_color(color)
-                        .label_font_size(self.fonts.cyri.scale(12))
+                        .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
                         .label_font_id(self.fonts.cyri.conrod_id)
                         .image_color(color)
                         .down_from(state.ids.craft_slots[0], 45.0)
@@ -1650,13 +1651,13 @@ impl Widget for Crafting<'_> {
 
                     // Repair all button
                     if Button::image(self.imgs.button)
-                        .w_h(105.0, 25.0)
+                        .w_h(105.0, if cfg!(target_os = "android") { 48.0 } else { 25.0 })
                         .hover_image(btn_image_hover)
                         .press_image(btn_image_press)
                         .label(&self.localized_strings.get_msg("hud-crafting-repair_all"))
                         .label_y(conrod_core::position::Relative::Scalar(1.0))
                         .label_color(color)
-                        .label_font_size(self.fonts.cyri.scale(12))
+                        .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
                         .label_font_id(self.fonts.cyri.conrod_id)
                         .image_color(color)
                         .down_from(state.ids.repair_buttons[0], 5.0)
@@ -1705,7 +1706,7 @@ impl Widget for Crafting<'_> {
                 _ => self.localized_strings.get_msg("hud-crafting-craft"),
             };
             let craft_button_init = Button::image(self.imgs.button)
-                .w_h(105.0, 25.0)
+                .w_h(105.0, if cfg!(target_os = "android") { 48.0 } else { 25.0 })
                 .hover_image(if can_perform {
                     self.imgs.button_hover
                 } else {
@@ -1723,7 +1724,7 @@ impl Widget for Crafting<'_> {
                 } else {
                     TEXT_GRAY_COLOR
                 })
-                .label_font_size(self.fonts.cyri.scale(12))
+                .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
                 .label_font_id(self.fonts.cyri.conrod_id)
                 .image_color(if can_perform {
                     TEXT_COLOR
@@ -1800,7 +1801,7 @@ impl Widget for Crafting<'_> {
             // Craft All button
             if matches!(recipe_kind, RecipeKind::Simple)
                 && Button::image(self.imgs.button)
-                    .w_h(105.0, 25.0)
+                    .w_h(105.0, if cfg!(target_os = "android") { 48.0 } else { 25.0 })
                     .hover_image(if can_perform {
                         self.imgs.button_hover
                     } else {
@@ -1818,7 +1819,7 @@ impl Widget for Crafting<'_> {
                     } else {
                         TEXT_GRAY_COLOR
                     })
-                    .label_font_size(self.fonts.cyri.scale(12))
+                    .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
                     .label_font_id(self.fonts.cyri.conrod_id)
                     .image_color(if can_perform {
                         TEXT_COLOR
@@ -1907,7 +1908,7 @@ impl Widget for Crafting<'_> {
                 Text::new(&self.localized_strings.get_msg(station_name))
                     .right_from(state.ids.req_station_img, 10.0)
                     .font_id(self.fonts.cyri.conrod_id)
-                    .font_size(self.fonts.cyri.scale(14))
+                    .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                     .color(
                         if self.show.crafting_fields.craft_sprite.map(|(_, s)| s)
                             == recipe.craft_sprite
@@ -2189,7 +2190,7 @@ impl Widget for Crafting<'_> {
                         Text::new(&name)
                             .right_from(state.ids.ingredient_frame[i], 10.0)
                             .font_id(self.fonts.cyri.conrod_id)
-                            .font_size(self.fonts.cyri.scale(14))
+                            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                             .color(col)
                             .set(state.ids.ingredients[i], ui);
                     } else {
@@ -2241,7 +2242,7 @@ impl Widget for Crafting<'_> {
                         Text::new(&input)
                             .right_from(state.ids.ingredient_frame[i], 10.0)
                             .font_id(self.fonts.cyri.conrod_id)
-                            .font_size(self.fonts.cyri.scale(12))
+                            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
                             .color(col)
                             .wrap_by_word()
                             .w(150.0)
@@ -2285,7 +2286,7 @@ impl Widget for Crafting<'_> {
             )
             .mid_bottom_with_margin_on(state.ids.dismantle_img, -60.0)
             .font_id(self.fonts.cyri.conrod_id)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .color(TEXT_COLOR)
             .parent(state.ids.window)
             .set(state.ids.dismantle_txt, ui);
@@ -2314,7 +2315,7 @@ impl Widget for Crafting<'_> {
                 .top_left_with_margins_on(state.ids.btn_close_search, -2.0, 18.0)
                 .w_h(138.0, 20.0)
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(14))
+                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                 .color(TEXT_COLOR)
                 .parent(state.ids.window)
                 .set(state.ids.input_search, ui)
@@ -2325,7 +2326,7 @@ impl Widget for Crafting<'_> {
             Text::new(&self.localized_strings.get_msg("hud-crafting-recipes"))
                 .mid_top_with_margin_on(state.ids.align_rec, -22.0)
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(14))
+                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                 .color(TEXT_COLOR)
                 .parent(state.ids.window)
                 .set(state.ids.title_rec, ui);
@@ -2352,7 +2353,7 @@ impl Widget for Crafting<'_> {
 
             if Button::image(eye)
                 .top_left_with_margins_on(state.ids.align_rec, -21.0, 5.0)
-                .w_h(16.0, 16.0)
+                .w_h(if cfg!(target_os = "android") { 40.0 } else { 16.0 }, if cfg!(target_os = "android") { 40.0 } else { 16.0 })
                 .hover_image(eye_hover)
                 .press_image(eye_press)
                 .parent(state.ids.window)
@@ -2372,7 +2373,7 @@ impl Widget for Crafting<'_> {
             }
             if Button::image(self.imgs.search_btn)
                 .right_from(state.ids.btn_show_all_recipes, 5.0)
-                .w_h(16.0, 16.0)
+                .w_h(if cfg!(target_os = "android") { 40.0 } else { 16.0 }, if cfg!(target_os = "android") { 40.0 } else { 16.0 })
                 .hover_image(self.imgs.search_btn_hover)
                 .press_image(self.imgs.search_btn_press)
                 .parent(state.ids.window)
@@ -2386,11 +2387,11 @@ impl Widget for Crafting<'_> {
 
         // Scrollbars
         Scrollbar::y_axis(state.ids.align_rec)
-            .thickness(5.0)
+            .thickness(if cfg!(target_os = "android") { 14.0 } else { 5.0 })
             .rgba(0.66, 0.66, 0.66, 1.0)
             .set(state.ids.scrollbar_rec, ui);
         Scrollbar::y_axis(state.ids.align_ing)
-            .thickness(5.0)
+            .thickness(if cfg!(target_os = "android") { 14.0 } else { 5.0 })
             .rgba(0.66, 0.66, 0.66, 1.0)
             .set(state.ids.scrollbar_ing, ui);
 

@@ -93,7 +93,7 @@ impl Widget for Accessibility<'_> {
                 .localized_strings
                 .get_msg("hud-settings-flashing_lights"),
         )
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .top_left_with_margins_on(state.ids.window, 10.0, 10.0)
         .color(TEXT_COLOR)
@@ -104,7 +104,7 @@ impl Widget for Accessibility<'_> {
             self.imgs.checkbox,
             self.imgs.checkbox_checked,
         )
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .right_from(state.ids.flashing_lights_label, 10.0)
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -115,7 +115,7 @@ impl Widget for Accessibility<'_> {
                 .localized_strings
                 .get_msg("hud-settings-flashing_lights_info"),
         )
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .right_from(state.ids.flashing_lights_label, 32.0)
         .color(TEXT_COLOR)
@@ -130,7 +130,7 @@ impl Widget for Accessibility<'_> {
 
         // Subtitles
         Text::new(&self.localized_strings.get_msg("hud-settings-subtitles"))
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .font_id(self.fonts.cyri.conrod_id)
             .down_from(state.ids.flashing_lights_label, 10.0)
             .color(TEXT_COLOR)
@@ -141,7 +141,7 @@ impl Widget for Accessibility<'_> {
             self.imgs.checkbox,
             self.imgs.checkbox_checked,
         )
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .right_from(state.ids.subtitles_label, 10.0)
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)

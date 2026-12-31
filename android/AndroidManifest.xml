@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Veloren Android port - pure NativeActivity packaging (no Java/Kotlin, no dex).
+
+  Decisions / things the manifest CANNOT do (need native/JNI code):
+  * Immersive sticky mode (hiding the navigation bar, swipe-to-reveal):
+    there is no manifest attribute for it. The theme below removes the
+    title bar and sets windowFullscreen (status bar hidden), but hiding
+    the navigation bar and re-hiding it after a swipe requires code:
+    WindowInsetsController.hide(systemBars()) on API 30+, or
+    decorView.systemUiVisibility = IMMERSIVE_STICKY | FULLSCREEN |
+    HIDE_NAVIGATION | LAYOUT_* on API 29. With winit/android-activity
+    this is done via JNI from Rust (or the android-activity crate's
+    window helpers if available in the pinned version). Expect the nav
+    bar to be visible until that code runs.
+  * WAKE_LOCK / ACCESS_NETWORK_STATE permissions alone do nothing:
+    acquiring a wake lock needs PowerManager via JNI; checking network
+    state needs ConnectivityManager via JNI. INTERNET is effective as-is
+    for native sockets.
+  * windowSoftInputMode="adjustResize" only says how the window resizes
+    IF the IME is shown. Summoning the soft keyboard for text entry
+    (chat, server address) needs InputMethodManager.showSoftInput via
+    JNI / android-activity; NativeActivity does not do it by itself.
+  * No <uses-feature> for Vulkan is declared on purpose: the required
+    Vulkan version is the Rust/wgpu side's call, and declaring e.g.
+    android.hardware.vulkan.version=0x400003 (1.3) would block installs
+    on devices wgpu might still run on. Add it here once the minimum
+    wgpu/Vulkan version is pinned. Sideloading ignores it either way.
+  * android.app.func_name is omitted, so the framework calls the
+    default ANativeActivity_onCreate, which the android-activity /
+    winit glue exports from libveloren_voxygen.so. If the Rust side
+    ever switches to GameActivity, this manifest is wrong: GameActivity
+    needs hasCode="true", a dex with the GameActivity class, and
+    activity name com.google.androidgamesdk.GameActivity.
+
+  hasCode="false" is correct for pure NativeActivity: the activity
+  class (android.app.NativeActivity) lives in the framework, the APK
+  contains no classes.dex, and all app code is in the native library
+  named by the android.app.lib_name meta-data below. The framework
+  loads lib/<abi>/libveloren_voxygen.so and calls
+  ANativeActivity_onCreate in it.
+
+  extractNativeLibs="false": the .so is loaded directly from the APK,
+  so build-apk.sh must store it uncompressed and page-aligned
+  (zip -0 + zipalign -p). Do not flip this without changing the script.
+  It saves install time/space for a large .so; minSdk 29 supports it
+  fully.
+
+  allowBackup="false": prevents Android cloud/device backup from trying
+  to back up the extracted game assets (~483 MB) from internal storage.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.james.veloren"
+    android:versionCode="5"
+    android:versionName="0.18.0-android5">
+
+    <uses-sdk
+        android:minSdkVersion="29"
+        android:targetSdkVersion="34" />
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <application
+        android:label="Veloren"
+        android:icon="@mipmap/ic_launcher"
+        android:hasCode="false"
+        android:extractNativeLibs="false"
+        android:resizeableActivity="true"
+        android:allowBackup="false"
+        android:hardwareAccelerated="true"
+        android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+
+        <activity
+            android:name="android.app.NativeActivity"
+            android:exported="true"
+            android:label="Veloren"
+            android:launchMode="singleTask"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+            <meta-data
+                android:name="android.app.lib_name"
+                android:value="veloren_voxygen" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

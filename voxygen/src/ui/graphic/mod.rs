@@ -734,6 +734,13 @@ fn create_image_texture(
         address_mode_v: address_mode,
         mag_filter: wgpu::FilterMode::Linear,
         min_filter: wgpu::FilterMode::Linear,
+        // Border-colour images (voxel minimap / world map) pass
+        // Some(Rgba::zero()) intending a transparent border where
+        // the source rect runs past the image edge, but the colour
+        // was dropped here and the sampler default left to the
+        // driver — opaque black on some. State it explicitly.
+        border_color: (address_mode == wgpu::AddressMode::ClampToBorder)
+            .then_some(wgpu::SamplerBorderColor::TransparentBlack),
         ..Default::default()
     };
     let tex = renderer.create_texture_raw(&tex_info, &view_info, &sampler_info);

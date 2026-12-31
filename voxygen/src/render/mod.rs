@@ -1,4 +1,63 @@
 pub mod bound;
+/// Android wgpu pipeline cache, persisted to internal storage.
+/// Desktop drivers manage their own caches; Android Vulkan
+/// drivers leave it to the app (wgpu docs). `None` until the
+/// renderer creates the device, and on desktop always.
+#[cfg(target_os = "android")]
+static PIPELINE_CACHE: std::sync::OnceLock<wgpu::PipelineCache> = std::sync::OnceLock::new();
+
+pub fn pipeline_cache() -> Option<&'static wgpu::PipelineCache> {
+    #[cfg(target_os = "android")]
+    {
+        PIPELINE_CACHE.get()
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        None
+    }
+}
+
+#[cfg(target_os = "android")]
+#[allow(unsafe_code)] // create_pipeline_cache is unsafe; data provenance documented inside
+pub fn init_pipeline_cache(device: &wgpu::Device) {
+    if PIPELINE_CACHE.get().is_some() {
+        return;
+    }
+    let path = crate::android::internal_data_path().map(|d| d.join("pipeline-cache.bin"));
+    let data = path.as_ref().and_then(|p| std::fs::read(p).ok());
+    tracing::info!(
+        "pipeline cache: loading {} bytes from {:?}",
+        data.as_ref().map_or(0, |d| d.len()),
+        path
+    );
+    // SAFETY: data, when present, came from a previous
+    // PipelineCache::get_data() written by save_pipeline_cache;
+    // fallback=true discards it if the driver rejects it.
+    let cache = unsafe {
+        device.create_pipeline_cache(&wgpu::PipelineCacheDescriptor {
+            label: Some("veloren-android"),
+            data: data.as_deref(),
+            fallback: true,
+        })
+    };
+    let _ = PIPELINE_CACHE.set(cache);
+}
+
+#[cfg(target_os = "android")]
+pub fn save_pipeline_cache() {
+    let (Some(cache), Some(dir)) = (PIPELINE_CACHE.get(), crate::android::internal_data_path())
+    else {
+        return;
+    };
+    if let Some(data) = cache.get_data() {
+        let tmp = dir.join("pipeline-cache.bin.tmp");
+        let dst = dir.join("pipeline-cache.bin");
+        if std::fs::write(&tmp, &data).is_ok() && std::fs::rename(&tmp, &dst).is_ok() {
+            tracing::info!("pipeline cache: saved {} bytes", data.len());
+        }
+    }
+}
+
 mod buffer;
 pub mod consts;
 mod error;

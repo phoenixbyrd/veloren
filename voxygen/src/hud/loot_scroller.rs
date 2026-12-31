@@ -175,7 +175,7 @@ impl Widget for LootScroller<'_> {
         )
         .title_font_size(self.fonts.cyri.scale(20))
         .parent(ui.window)
-        .desc_font_size(self.fonts.cyri.scale(12))
+        .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
         .font_id(self.fonts.cyri.conrod_id)
         .desc_text_color(TEXT_COLOR);
 
@@ -304,7 +304,7 @@ impl Widget for LootScroller<'_> {
                     .is_some_and(|s| s.scrollable_range_len > BOX_HEIGHT)
             {
                 Scrollbar::y_axis(state.ids.message_box)
-                    .thickness(5.0)
+                    .thickness(if cfg!(target_os = "android") { 14.0 } else { 5.0 })
                     .rgba(0.33, 0.33, 0.33, 1.0 - show_all_age.powi(4))
                     .left_from(state.ids.message_box, 1.0)
                     .set(state.ids.scrollbar, ui);

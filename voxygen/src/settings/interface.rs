@@ -93,7 +93,10 @@ impl Default for InterfaceSettings {
             always_show_bars: false,
             enable_poise_bar: true,
             use_health_prefixes: true,
+            #[cfg(not(target_os = "android"))]
             ui_scale: ScaleMode::RelativeToWindow([1920.0, 1080.0].into()),
+            #[cfg(target_os = "android")]
+            ui_scale: ScaleMode::RelativeToWindow([1280.0, 720.0].into()),
             map_zoom: 10.0,
             map_show_topo_map: true,
             map_show_difficulty: true,
@@ -112,7 +115,10 @@ impl Default for InterfaceSettings {
             minimap_show: true,
             minimap_face_north: true,
             minimap_zoom: 160.0,
+            #[cfg(not(target_os = "android"))]
             minimap_scale: 1.5,
+            #[cfg(target_os = "android")]
+            minimap_scale: 1.0,
             minimap_colored_player_marker: false,
             accum_experience: true,
             xp_bar_skillgroup: Some(SkillGroupKind::General),
@@ -120,8 +126,14 @@ impl Default for InterfaceSettings {
             pause_menu_overlay_opacity: 0.6,
             toggle_draggable_windows: true,
             toggle_biome_change_popups: true,
+            #[cfg(not(target_os = "android"))]
             toggle_compact_item_slots: false,
+            #[cfg(target_os = "android")]
+            toggle_compact_item_slots: true,
+            #[cfg(not(target_os = "android"))]
             toggle_hotkey_hints: true,
+            #[cfg(target_os = "android")]
+            toggle_hotkey_hints: false,
         }
     }
 }

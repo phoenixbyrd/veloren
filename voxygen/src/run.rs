@@ -10,31 +10,549 @@ use std::{mem, time::Duration};
 use tracing::debug;
 use winit::event_loop::ActiveEventLoop;
 
+
+/// Android performance logging: every ~10s log average FPS and
+/// p95 frame time so phone sessions give tuning data.
+#[cfg(target_os = "android")]
+fn note_frame_android() {
+    use std::sync::Mutex;
+    static STATE: Mutex<Option<(std::time::Instant, Vec<f32>)>> = Mutex::new(None);
+    let now = std::time::Instant::now();
+    let mut guard = STATE.lock().unwrap();
+    let (last, frames) = guard.get_or_insert_with(|| (now, Vec::new()));
+    let dt = now.duration_since(*last).as_secs_f32();
+    *last = now;
+    if dt > 0.0 && dt < 1.0 {
+        frames.push(dt);
+    }
+    if frames.len() >= 600 {
+        let total: f32 = frames.iter().sum();
+        let avg_fps = frames.len() as f32 / total.max(f32::EPSILON);
+        let mut sorted = frames.clone();
+        sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let p95 = sorted[(sorted.len() as f32 * 0.95) as usize] * 1000.0;
+        tracing::info!(
+            "fps: avg={avg_fps:.1} p95_frame_ms={p95:.1} frames={} window_s={total:.1}",
+            frames.len()
+        );
+        frames.clear();
+        crate::render::save_pipeline_cache();
+    }
+}
+
 pub fn run(
-    mut global_state: GlobalState,
+    global_state: GlobalState,
     event_loop: EventLoop,
 ) -> Result<(), winit::error::EventLoopError> {
-    // Set up the initial play state.
-    let mut states: Vec<Box<dyn PlayState>> = vec![Box::new(MainMenuState::new(&mut global_state))];
-    states.last_mut().map(|current_state| {
-        current_state.enter(&mut global_state, Direction::Forwards);
-        let current_state = current_state.name();
-        debug!(?current_state, "Started game with state");
-    });
+    let mut runner = Runner::new(global_state);
+    #[expect(deprecated)]
+    event_loop.run(move |event, event_loop| runner.handle(event, event_loop))
+}
 
+/// Android: `GlobalState` (window + wgpu surface) can only be created
+/// once a native window exists, i.e. on the first `Resumed` event.
+/// Between `Suspended` and `Resumed` the surface is invalid, so ticking
+/// and rendering pause and the surface is recreated on resume.
+#[cfg(target_os = "android")]
+pub fn run_android<F>(
+    event_loop: EventLoop,
+    init: F,
+) -> Result<(), winit::error::EventLoopError>
+where
+    F: FnOnce(&ActiveEventLoop) -> GlobalState,
+{
+    let mut runner: Option<Runner> = None;
+    let mut init = Some(init);
+    #[expect(deprecated)]
+    event_loop.run(move |event, event_loop| {
+        match &event {
+            winit::event::Event::Resumed if runner.is_none() => {
+                let global_state = init.take().expect("init called once")(event_loop);
+                runner = Some(Runner::new(global_state));
+                return;
+            },
+            winit::event::Event::Suspended => {
+                if let Some(runner) = &mut runner {
+                    runner.on_suspended();
+                }
+                return;
+            },
+            winit::event::Event::Resumed => {
+                if let Some(runner) = &mut runner {
+                    runner.on_resumed();
+                }
+                return;
+            },
+            _ => {},
+        }
+        if let Some(runner) = &mut runner {
+            runner.handle(event, event_loop);
+        }
+    })
+}
+
+struct Runner {
+    global_state: GlobalState,
+    states: Vec<Box<dyn PlayState>>,
+    /// Android map pinch: active pointers while the full map is open
+    /// (id -> physical px). One finger is the synthetic mouse (drag
+    /// pan / buttons); two fingers pinch-zoom.
+    #[cfg(target_os = "android")]
+    map_pointers: Vec<(u64, vek::Vec2<f32>)>,
+    #[cfg(target_os = "android")]
+    map_pinch_dist: Option<f32>,
+    /// Android bag long-press: (pointer id, start pos, current pos,
+    /// press time, right-click already fired).
+    #[cfg(target_os = "android")]
+    menu_press: Option<(
+        u64,
+        winit::dpi::PhysicalPosition<f64>,
+        winit::dpi::PhysicalPosition<f64>,
+        std::time::Instant,
+        bool,
+    )>,
+    /// Android: last touch routing mode, logged on transitions so a
+    /// phone log shows exactly when/why cluster routing changed.
+    #[cfg(target_os = "android")]
+    last_touch_mode: &'static str,
     // Used to ignore every other `MainEventsCleared`
     // This is a workaround for a bug on macos in which mouse motion events are only
     // reported every other cycle of the event loop
     // See: https://github.com/rust-windowing/winit/issues/1418
-    let mut polled_twice = false;
+    polled_twice: bool,
+    poll_span: Option<common_base::ProfSpan>,
+    event_span: Option<common_base::ProfSpan>,
+    suspended: bool,
+}
 
-    let mut poll_span = None;
-    let mut event_span = None;
+impl Runner {
+    fn new(mut global_state: GlobalState) -> Self {
+        // Set up the initial play state.
+        let mut states: Vec<Box<dyn PlayState>> =
+            vec![Box::new(MainMenuState::new(&mut global_state))];
+        states.last_mut().map(|current_state| {
+            current_state.enter(&mut global_state, Direction::Forwards);
+            let current_state = current_state.name();
+            debug!(?current_state, "Started game with state");
+        });
+        Self {
+            global_state,
+            states,
+            polled_twice: false,
+            poll_span: None,
+            event_span: None,
+            suspended: false,
+            #[cfg(target_os = "android")]
+            map_pointers: Vec::new(),
+            #[cfg(target_os = "android")]
+            map_pinch_dist: None,
+            #[cfg(target_os = "android")]
+            menu_press: None,
+            #[cfg(target_os = "android")]
+            last_touch_mode: "",
+        }
+    }
 
-    #[expect(deprecated)]
-    event_loop.run(move |event, event_loop| {
-        // Continuously run loop since we handle sleeping
-        event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
+    fn on_suspended(&mut self) {
+        self.suspended = true;
+        #[cfg(target_os = "android")]
+        {
+            crate::android::note_ime_hidden_by_user();
+            crate::render::save_pipeline_cache();
+        }
+        self.global_state.window.on_suspended();
+        self.global_state.audio.set_master_volume(0.0);
+    }
+
+    fn on_resumed(&mut self) {
+        self.suspended = false;
+        self.global_state.window.on_resumed();
+        let volume = self.global_state.settings.audio.master_volume.get_checked();
+        self.global_state.audio.set_master_volume(volume);
+    }
+
+    /// Android touch: gameplay (cursor grabbed) goes to the native touch
+    /// controls; menus/windows get a synthetic mouse so every existing
+    /// conrod/iced widget works by tap and drag. One pointer owns the
+    /// mouse at a time.
+    #[cfg(target_os = "android")]
+    fn note_touch_mode(&mut self, mode: &'static str) {
+        if self.last_touch_mode != mode {
+            tracing::info!(from = self.last_touch_mode, to = mode, "touch routing mode");
+            self.last_touch_mode = mode;
+        }
+    }
+
+    #[cfg(target_os = "android")]
+    fn handle_touch(&mut self, touch: winit::event::Touch) {
+        use winit::event::{ElementState, MouseButton, TouchPhase, WindowEvent};
+        // A finger that already belongs to the touch controls keeps
+        // its owner to release, whatever mode changes underneath it.
+        if self.global_state.window.touch.owns(touch.id) {
+            self.global_state.window.handle_touch_controls(touch);
+            return;
+        }
+        // Single dead-state gate: while dead every touch routes to
+        // the touch controls, whose dead mode accepts Respawn only.
+        // No synthetic mouse, so no window can be opened or used.
+        if self.global_state.window.touch_dead {
+            self.note_touch_mode("dead-respawn-only");
+            self.menu_press = None;
+            self.map_pointers.clear();
+            self.map_pinch_dist = None;
+            self.global_state.window.handle_touch_controls(touch);
+            return;
+        }
+        // Full map: one finger = synthetic mouse (existing drag-pan
+        // and buttons), two fingers = pinch zoom on the same
+        // map_zoom the mouse wheel drives.
+        if self.global_state.window.touch_map_open {
+            self.note_touch_mode("map");
+            self.handle_map_touch(touch);
+            return;
+        }
+        self.map_pointers.clear();
+        self.map_pinch_dist = None;
+        // Chat/text typing is an explicit modal state (desktop
+        // semantics: typing captures GameInputs). Only Chat (toggle
+        // off) and Menu (Escape) utility buttons stay live; every
+        // other touch is synthetic mouse for the chat widget, and
+        // the overlay hides the cluster so nothing looks tappable
+        // but dead. Sending, Chat again, Menu, or system Back all
+        // close it and restore gameplay routing immediately.
+        if self.global_state.window.touch_typing {
+            self.note_touch_mode("chat-typing");
+            let pos = vek::Vec2::new(touch.location.x as f32, touch.location.y as f32);
+            if touch.phase == TouchPhase::Started
+                && self.global_state.window.touch_hits_utility(
+                    pos,
+                    &[
+                        crate::game_input::GameInput::Chat,
+                        crate::game_input::GameInput::Escape,
+                    ],
+                )
+            {
+                self.global_state.window.handle_touch_controls(touch);
+                return;
+            }
+            // fall through to synthetic mouse below
+        } else if self.global_state.window.is_cursor_grabbed()
+            && self.global_state.window.touch_want_grab
+        {
+            self.note_touch_mode("gameplay");
+            self.global_state.window.handle_touch_controls(touch);
+            return;
+        } else {
+            self.note_touch_mode("menu-mouse");
+        }
+        let window = &mut self.global_state.window;
+        match touch.phase {
+            TouchPhase::Started => {
+                if window.touch_mouse_id.is_none() {
+                    window.touch_mouse_id = Some(touch.id);
+                    self.menu_press = Some((
+                        touch.id,
+                        touch.location,
+                        touch.location,
+                        std::time::Instant::now(),
+                        false,
+                    ));
+                    let pos = touch.location;
+                    self.dispatch_window_event(WindowEvent::CursorMoved {
+                        device_id: touch.device_id,
+                        position: pos,
+                    });
+                    self.dispatch_window_event(WindowEvent::MouseInput {
+                        device_id: touch.device_id,
+                        state: ElementState::Pressed,
+                        button: MouseButton::Left,
+                    });
+                }
+            },
+            TouchPhase::Moved => {
+                if let Some(press) = &mut self.menu_press
+                    && press.0 == touch.id
+                {
+                    press.2 = touch.location;
+                }
+                if self.global_state.window.touch_mouse_id == Some(touch.id) {
+                    self.dispatch_window_event(WindowEvent::CursorMoved {
+                        device_id: touch.device_id,
+                        position: touch.location,
+                    });
+                }
+            },
+            TouchPhase::Ended | TouchPhase::Cancelled => {
+                if self.menu_press.is_some_and(|press| press.0 == touch.id) {
+                    self.menu_press = None;
+                }
+                if self.global_state.window.touch_mouse_id == Some(touch.id) {
+                    // If this tap focused (or re-tapped) a text field,
+                    // the post-tick sync shows/re-shows the keyboard.
+                    crate::android::request_ime_reassert();
+                    self.global_state.window.touch_mouse_id = None;
+                    self.dispatch_window_event(WindowEvent::CursorMoved {
+                        device_id: touch.device_id,
+                        position: touch.location,
+                    });
+                    self.dispatch_window_event(WindowEvent::MouseInput {
+                        device_id: touch.device_id,
+                        state: ElementState::Released,
+                        button: MouseButton::Left,
+                    });
+                }
+            },
+        }
+    }
+
+    /// Android full-map touch. Pointer ownership: the first finger
+    /// owns the synthetic mouse (drag-pan/buttons, exactly as
+    /// desktop); a second finger cancels that mouse press and the
+    /// pair owns pinch-zoom until both lift — the remaining finger
+    /// never resumes panning mid-gesture, so no jump.
+    #[cfg(target_os = "android")]
+    fn handle_map_touch(&mut self, touch: winit::event::Touch) {
+        use winit::event::{ElementState, MouseButton, TouchPhase, WindowEvent};
+        let pos = vek::Vec2::new(touch.location.x as f32, touch.location.y as f32);
+        match touch.phase {
+            TouchPhase::Started => {
+                if self.map_pointers.iter().any(|(id, _)| *id == touch.id) {
+                    return;
+                }
+                self.map_pointers.push((touch.id, pos));
+                if self.map_pointers.len() == 1 {
+                    // Synthetic mouse down (drag-pan / map buttons).
+                    let window = &mut self.global_state.window;
+                    window.touch_mouse_id = Some(touch.id);
+                    self.dispatch_window_event(WindowEvent::CursorMoved {
+                        device_id: touch.device_id,
+                        position: touch.location,
+                    });
+                    self.dispatch_window_event(WindowEvent::MouseInput {
+                        device_id: touch.device_id,
+                        state: ElementState::Pressed,
+                        button: MouseButton::Left,
+                    });
+                } else if self.map_pointers.len() == 2 {
+                    // Pinch begins: end the mouse press so the drag
+                    // does not fight the zoom.
+                    if self.global_state.window.touch_mouse_id.is_some() {
+                        self.global_state.window.touch_mouse_id = None;
+                        self.dispatch_window_event(WindowEvent::MouseInput {
+                            device_id: touch.device_id,
+                            state: ElementState::Released,
+                            button: MouseButton::Left,
+                        });
+                    }
+                    let (a, b) = (self.map_pointers[0].1, self.map_pointers[1].1);
+                    self.map_pinch_dist = Some((a - b).magnitude());
+                }
+            },
+            TouchPhase::Moved => {
+                if let Some(entry) = self.map_pointers.iter_mut().find(|(id, _)| *id == touch.id)
+                {
+                    entry.1 = pos;
+                } else {
+                    return;
+                }
+                if self.map_pointers.len() >= 2 {
+                    let (a, b) = (self.map_pointers[0].1, self.map_pointers[1].1);
+                    let dist = (a - b).magnitude();
+                    if let Some(prev) = self.map_pinch_dist
+                        && prev > 1.0
+                        && dist > 1.0
+                    {
+                        let factor = f64::from(dist / prev);
+                        if (factor - 1.0).abs() > 0.001 {
+                            self.global_state
+                                .window
+                                .send_event(Event::MapPinchZoom(factor, (a + b) / 2.0));
+                        }
+                    }
+                    self.map_pinch_dist = Some(dist);
+                } else if self.global_state.window.touch_mouse_id == Some(touch.id) {
+                    self.dispatch_window_event(WindowEvent::CursorMoved {
+                        device_id: touch.device_id,
+                        position: touch.location,
+                    });
+                }
+            },
+            TouchPhase::Ended | TouchPhase::Cancelled => {
+                self.map_pointers.retain(|(id, _)| *id != touch.id);
+                if self.map_pointers.len() < 2 {
+                    self.map_pinch_dist = None;
+                }
+                if self.global_state.window.touch_mouse_id == Some(touch.id) {
+                    self.global_state.window.touch_mouse_id = None;
+                    self.dispatch_window_event(WindowEvent::CursorMoved {
+                        device_id: touch.device_id,
+                        position: touch.location,
+                    });
+                    self.dispatch_window_event(WindowEvent::MouseInput {
+                        device_id: touch.device_id,
+                        state: ElementState::Released,
+                        button: MouseButton::Left,
+                    });
+                }
+            },
+        }
+    }
+
+    /// Android bag long-press = desktop right-click (use/consume/
+    /// equip item, slot.rs clicks().right()). Fires once per press
+    /// after 450ms held within a small radius, only while the bag
+    /// is open so it cannot right-click anything else.
+    #[cfg(target_os = "android")]
+    fn check_menu_long_press(&mut self) {
+        use winit::event::{ElementState, MouseButton, WindowEvent};
+        let Some((_, start, current, since, fired)) = self.menu_press else {
+            return;
+        };
+        if fired || !self.global_state.window.touch_bag_open {
+            return;
+        }
+        let moved = ((current.x - start.x).powi(2) + (current.y - start.y).powi(2)).sqrt();
+        if moved > 24.0 || since.elapsed() < std::time::Duration::from_millis(450) {
+            return;
+        }
+        if let Some(press) = &mut self.menu_press {
+            press.4 = true;
+        }
+        let device_id = winit::event::DeviceId::dummy();
+        self.dispatch_window_event(WindowEvent::CursorMoved {
+            device_id,
+            position: current,
+        });
+        self.dispatch_window_event(WindowEvent::MouseInput {
+            device_id,
+            state: ElementState::Pressed,
+            button: MouseButton::Right,
+        });
+        self.dispatch_window_event(WindowEvent::MouseInput {
+            device_id,
+            state: ElementState::Released,
+            button: MouseButton::Right,
+        });
+    }
+
+    /// Feed a (possibly synthetic) window event through the same UI
+    /// conversion + window handling as a real one.
+    fn dispatch_window_event(&mut self, event: winit::event::WindowEvent) {
+        let winit_event = winit::event::Event::WindowEvent {
+            window_id: self.global_state.window.window().id(),
+            event: event.clone(),
+        };
+        let window = &mut self.global_state.window;
+        if let Some(ui_event) = ui::Event::try_from(&winit_event, window.window(), window.modifiers())
+        {
+            window.send_event(Event::Ui(ui_event));
+        }
+        for iced_event in ui::ice::window_events(&event, window.scale_factor(), window.modifiers())
+        {
+            window.send_event(Event::IcedUi(iced_event));
+        }
+        self.global_state
+            .window
+            .handle_window_event(event, &mut self.global_state.settings);
+    }
+
+    fn handle(
+        &mut self,
+        event: winit::event::Event<()>,
+        event_loop: &ActiveEventLoop,
+    ) {
+        #[cfg(target_os = "android")]
+        if !self.suspended
+            && let winit::event::Event::WindowEvent {
+                event: winit::event::WindowEvent::Touch(touch),
+                ..
+            } = &event
+        {
+            let touch = *touch;
+            event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
+            self.handle_touch(touch);
+            return;
+        }
+        #[cfg(target_os = "android")]
+        if !self.suspended {
+            self.check_menu_long_press();
+        }
+        let Runner {
+            global_state,
+            states,
+            polled_twice,
+            poll_span,
+            event_span,
+            suspended,
+            ..
+        } = self;
+        // Continuously run loop since we handle sleeping; wait while
+        // suspended so a backgrounded app does not spin.
+        event_loop.set_control_flow(if *suspended {
+            winit::event_loop::ControlFlow::Wait
+        } else {
+            winit::event_loop::ControlFlow::Poll
+        });
+        if *suspended {
+            return;
+        }
+
+        // Android: system Back (KEYCODE_BACK -> BrowserBack) dismisses
+        // the soft keyboard; it must not fall through to the game as
+        // an unmapped key. In conrod chat/search typing it also
+        // closes the field (Escape), restoring gameplay touch —
+        // before android5 Back hid the keyboard but left typing
+        // capture on, so the cluster stayed silently dead. In iced
+        // menu fields focus stays — re-tapping reopens the keyboard
+        // via the reassert path. (When the IME itself consumes Back
+        // to hide, this never fires; Chat/Menu taps still close.)
+        #[cfg(target_os = "android")]
+        if let winit::event::Event::WindowEvent {
+            event:
+                winit::event::WindowEvent::KeyboardInput {
+                    event: key_event, ..
+                },
+            ..
+        } = &event
+            && key_event.logical_key
+                == winit::keyboard::Key::Named(winit::keyboard::NamedKey::BrowserBack)
+        {
+            if key_event.state == winit::event::ElementState::Pressed {
+                crate::android::note_ime_hidden_by_user();
+                if self.global_state.window.touch_typing {
+                    tracing::info!("Back pressed while chat typing: closing chat");
+                    self.global_state.window.send_event(Event::InputUpdate(
+                        crate::game_input::GameInput::Escape,
+                        true,
+                    ));
+                    self.global_state.window.send_event(Event::InputUpdate(
+                        crate::game_input::GameInput::Escape,
+                        false,
+                    ));
+                }
+            }
+            return;
+        }
+
+        // Log IME lifecycle (never the typed content) so a phone log
+        // shows whether the keyboard delivered commits at all.
+        #[cfg(target_os = "android")]
+        if let winit::event::Event::WindowEvent {
+            event: winit::event::WindowEvent::Ime(ime),
+            ..
+        } = &event
+        {
+            match ime {
+                winit::event::Ime::Enabled => debug!("IME enabled"),
+                winit::event::Ime::Disabled => debug!("IME disabled"),
+                winit::event::Ime::Commit(text) => {
+                    debug!(chars = text.chars().count(), "IME commit received")
+                },
+                winit::event::Ime::Preedit(text, _) => {
+                    debug!(chars = text.chars().count(), "IME preedit received")
+                },
+            }
+        }
 
         #[cfg(feature = "egui-ui")]
         if let winit::event::Event::WindowEvent { event, .. } = &event {
@@ -66,11 +584,11 @@ pub fn run(
                 window.send_event(Event::Ui(event));
             }
             // iced ui events
-            if let winit::event::Event::WindowEvent { event, .. } = &event
-                && let Some(event) =
-                    ui::ice::window_event(event, window.scale_factor(), window.modifiers())
-            {
-                window.send_event(Event::IcedUi(event));
+            if let winit::event::Event::WindowEvent { event, .. } = &event {
+                for event in ui::ice::window_events(event, window.scale_factor(), window.modifiers())
+                {
+                    window.send_event(Event::IcedUi(event));
+                }
             }
         }
 
@@ -78,17 +596,17 @@ pub fn run(
             winit::event::Event::NewEvents(_) => {
                 event_span.take();
                 prof_span!(span, "Process Events");
-                event_span = Some(span);
+                *event_span = Some(span);
             },
             winit::event::Event::AboutToWait => {
                 event_span.take();
                 poll_span.take();
-                if polled_twice {
-                    handle_main_events_cleared(&mut states, event_loop, &mut global_state);
+                if *polled_twice {
+                    handle_main_events_cleared(states, event_loop, global_state);
                 }
                 prof_span!(span, "Poll Winit");
-                poll_span = Some(span);
-                polled_twice = !polled_twice;
+                *poll_span = Some(span);
+                *polled_twice = !*polled_twice;
             },
             winit::event::Event::WindowEvent { event, .. } => {
                 span!(_guard, "Handle WindowEvent");
@@ -125,7 +643,7 @@ pub fn run(
             },
             _ => {},
         }
-    })
+    }
 }
 
 fn handle_main_events_cleared(
@@ -207,6 +725,11 @@ fn handle_main_events_cleared(
         event_loop.exit();
     }
 
+    // Soft keyboard follows real text-field focus, published during
+    // the tick above (iced menus / conrod HUD).
+    #[cfg(target_os = "android")]
+    crate::android::sync_soft_input();
+
     let mut capped_fps = false;
 
     drop(guard);
@@ -287,6 +810,8 @@ fn handle_main_events_cleared(
             .clock
             .set_target_dt(Duration::from_secs_f64(1.0 / target_fps as f64));
         global_state.clock.tick();
+        #[cfg(target_os = "android")]
+        note_frame_android();
         drop(guard);
         #[cfg(feature = "tracy")]
         common_base::tracy_client::frame_mark();

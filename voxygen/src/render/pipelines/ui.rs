@@ -325,7 +325,7 @@ impl UiPipeline {
                 compilation_options: Default::default(),
             }),
             multiview: None,
-            cache: None,
+            cache: crate::render::pipeline_cache(),
         });
 
         Self {
@@ -541,7 +541,7 @@ impl PremultiplyAlphaPipeline {
                 compilation_options: Default::default(),
             }),
             multiview: None,
-            cache: None,
+            cache: crate::render::pipeline_cache(),
         });
 
         Self { pipeline }

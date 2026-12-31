@@ -463,21 +463,33 @@ impl<'a> Skillbar<'a> {
     }
 
     fn show_death_message(&self, state: &State, ui: &mut UiCell) {
+        #[cfg(not(target_os = "android"))]
         let localized_strings = self.localized_strings;
         let hardcore = self.client.current::<Hardcore>().is_some();
 
-        if let Some(key) = self
+        if let Some(_key) = self
             .global_state
             .settings
             .controls
             .get_binding(GameInput::Respawn)
         {
+            #[cfg(not(target_os = "android"))]
+            let key = _key;
             Text::new(&self.localized_strings.get_msg("hud-you_died"))
                 .middle_of(ui.window)
                 .font_size(self.fonts.cyri.scale(50))
                 .font_id(self.fonts.cyri.conrod_id)
                 .color(Color::Rgba(0.0, 0.0, 0.0, 1.0))
                 .set(state.ids.death_message_1_bg, ui);
+            // Android has no Space key: the touch overlay shows a
+            // Respawn button on this screen instead.
+            #[cfg(target_os = "android")]
+            let respawn_msg = if hardcore {
+                "Tap Respawn to return to the character menu.".to_string()
+            } else {
+                "Tap Respawn to respawn at the last campfire you visited.".to_string()
+            };
+            #[cfg(not(target_os = "android"))]
             let respawn_msg = if hardcore {
                 localized_strings.get_msg_ctx(
                     "hud-press_key_to_return_to_char_menu",
@@ -674,13 +686,13 @@ impl<'a> Skillbar<'a> {
         }
         // Bag button and indicator
         Image::new(self.imgs.selected_exp_bg)
-            .w_h(34.0, 38.0)
+            .w_h(if cfg!(target_os = "android") { 48.0 } else { 34.0 }, if cfg!(target_os = "android") { 48.0 } else { 38.0 })
             .bottom_right_with_margins_on(state.ids.slot10, 0.0, -37.0)
             .color(Some(Color::Rgba(1.0, 1.0, 1.0, 1.0)))
             .set(state.ids.bag_img_frame_bg, ui);
 
         if Button::image(self.imgs.bag_frame)
-            .w_h(34.0, 38.0)
+            .w_h(if cfg!(target_os = "android") { 48.0 } else { 34.0 }, if cfg!(target_os = "android") { 48.0 } else { 38.0 })
             .middle_of(state.ids.bag_img_frame_bg)
             .set(state.ids.bag_img_frame, ui)
             .was_clicked()
@@ -825,13 +837,13 @@ impl<'a> Skillbar<'a> {
                 .set(state.ids.exp_filling, ui);
             // Exp Type and Level Display
             Image::new(self.imgs.selected_exp_bg)
-                .w_h(34.0, 38.0)
+                .w_h(if cfg!(target_os = "android") { 48.0 } else { 34.0 }, if cfg!(target_os = "android") { 48.0 } else { 38.0 })
                 .top_left_with_margins_on(state.ids.exp_frame, -39.0, 3.0)
                 .color(Some(Color::Rgba(1.0, 1.0, 1.0, 1.0)))
                 .set(state.ids.exp_img_frame_bg, ui);
 
             if Button::image(self.imgs.selected_exp)
-                .w_h(34.0, 38.0)
+                .w_h(if cfg!(target_os = "android") { 48.0 } else { 34.0 }, if cfg!(target_os = "android") { 48.0 } else { 38.0 })
                 .middle_of(state.ids.exp_img_frame_bg)
                 .set(state.ids.exp_img_frame, ui)
                 .was_clicked()
@@ -881,13 +893,13 @@ impl<'a> Skillbar<'a> {
         } else {
             // Only show Spellbook ico
             Image::new(self.imgs.selected_exp_bg)
-                .w_h(34.0, 38.0)
+                .w_h(if cfg!(target_os = "android") { 48.0 } else { 34.0 }, if cfg!(target_os = "android") { 48.0 } else { 38.0 })
                 .bottom_left_with_margins_on(state.ids.slot1, 0.0, -37.0)
                 .color(Some(Color::Rgba(1.0, 1.0, 1.0, 1.0)))
                 .set(state.ids.exp_img_frame_bg, ui);
 
             if Button::image(self.imgs.selected_exp)
-                .w_h(34.0, 38.0)
+                .w_h(if cfg!(target_os = "android") { 48.0 } else { 34.0 }, if cfg!(target_os = "android") { 48.0 } else { 38.0 })
                 .middle_of(state.ids.exp_img_frame_bg)
                 .set(state.ids.exp_img_frame, ui)
                 .was_clicked()
@@ -1055,9 +1067,9 @@ impl<'a> Skillbar<'a> {
                 5.0,
             )
         })
-        .title_font_size(self.fonts.cyri.scale(15))
+        .title_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 18 } else { 15 }))
         .parent(ui.window)
-        .desc_font_size(self.fonts.cyri.scale(12))
+        .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
         .font_id(self.fonts.cyri.conrod_id)
         .desc_text_color(TEXT_COLOR);
 
@@ -1087,7 +1099,7 @@ impl<'a> Skillbar<'a> {
         )
         .title_font_size(self.fonts.cyri.scale(20))
         .parent(ui.window)
-        .desc_font_size(self.fonts.cyri.scale(12))
+        .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
         .font_id(self.fonts.cyri.conrod_id)
         .desc_text_color(TEXT_COLOR);
 

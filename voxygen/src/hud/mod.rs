@@ -343,6 +343,13 @@ widget_ids! {
         camera_clamp_txt,
         camera_clamp_bg,
 
+        // Android touch controls
+        touch_controls[],
+        touch_labels[],
+        touch_icons[],
+        touch_joystick_base,
+        touch_joystick_knob,
+
         // Tutorial
         quest_bg,
         q_headline_bg,
@@ -1514,6 +1521,11 @@ impl Hud {
         ),
     ) -> Vec<Event> {
         span!(_guard, "update_layout", "Hud::update_layout");
+        // Republished below if the Tutorial prompt is drawn this frame.
+        global_state.window.touch_tutorial = false;
+        // Republished below from the player's health this frame.
+        let was_dead = global_state.window.touch_dead;
+        global_state.window.touch_dead = false;
         let mut events = core::mem::take(&mut self.events);
         if global_state.settings.interface.map_show_voxel_map {
             self.voxel_minimap.maintain(client, &mut self.ui);
@@ -1629,6 +1641,36 @@ impl Hud {
 
                 // Death Frame
                 if health.is_dead {
+                    global_state.window.touch_dead = true;
+                    if !was_dead {
+                        // Release anything held at the moment of death
+                        // so no input stays pressed behind the death
+                        // screen (Respawn is pressed after this).
+                        for event in global_state.window.touch.release_all() {
+                            global_state.window.send_event(event);
+                        }
+                        // Only Respawn works while dead: close every
+                        // window (inventory/map/chat/settings/...) so
+                        // nothing stays open behind the death screen.
+                        // Touch routing is gated in run.rs, so none
+                        // can be reopened until respawn.
+                        self.show.set_bag_state(false);
+                        self.show.map = false;
+                        self.show.crafting = false;
+                        self.show.crafting_fields.salvage = false;
+                        self.show.social = false;
+                        self.show.quest = false;
+                        self.show.diary = false;
+                        self.show.trade = false;
+                        self.show.esc_menu = false;
+                        self.show.intro = false;
+                        self.show.open_windows = Windows::None;
+                        self.show.want_grab = true;
+                        self.force_chat = false;
+                        self.to_focus = Some(None);
+                        self.slot_manager.idle();
+                        global_state.window.touch.drawer_open = false;
+                    }
                     Image::new(self.imgs.death_bg)
                         .wh_of(ui_widgets.window)
                         .middle_of(ui_widgets.window)
@@ -3702,9 +3744,23 @@ impl Hud {
                     },
                     chat::Event::SendMessage(message) => {
                         events.push(Event::SendMessage(message));
+                        // Android: sending closes chat typing and
+                        // restores gameplay touch immediately (the
+                        // keyboard hides via focus sync). Desktop
+                        // keeps the field focused for the next line.
+                        #[cfg(target_os = "android")]
+                        {
+                            self.to_focus = Some(None);
+                            self.force_chat = false;
+                        }
                     },
                     chat::Event::SendCommand(name, args) => {
                         events.push(Event::SendCommand(name, args));
+                        #[cfg(target_os = "android")]
+                        {
+                            self.to_focus = Some(None);
+                            self.force_chat = false;
+                        }
                     },
                     chat::Event::Focus(focus_id) => {
                         self.to_focus = Some(Some(focus_id));
@@ -3726,6 +3782,13 @@ impl Hud {
                         global_state.settings.chat.chat_pos_y = pos.y;
                     },
                     chat::Event::DisableForceChat => {
+                        self.force_chat = false;
+                    },
+                    chat::Event::Close => {
+                        // Android chat window close-X: unfocus so
+                        // typing capture ends, keyboard hides via
+                        // focus sync, gameplay touch restores.
+                        self.to_focus = Some(None);
                         self.force_chat = false;
                     },
                 }
@@ -4612,27 +4675,53 @@ impl Hud {
             prof_span!("temporary example quest");
             match global_state.settings.interface.intro_show {
                 Intro::Show => {
-                    if Button::image(self.imgs.button)
+                    // Android: no cursor to free, so the button sits at
+                    // a fixed touch target (20% width, 45% height, see
+                    // touch::TouchControls::layout) and is tapped
+                    // directly; the prompt says so instead of naming a
+                    // keyboard key.
+                    #[cfg(target_os = "android")]
+                    {
+                        global_state.window.touch_tutorial = true;
+                    }
+                    let tutorial_label = i18n.get_msg("hud-tutorial_btn");
+                    let tutorial_button = Button::image(self.imgs.button)
                         .w_h(200.0, 60.0)
                         .hover_image(self.imgs.button_hover)
                         .press_image(self.imgs.button_press)
-                        .bottom_left_with_margins_on(ui_widgets.window, 350.0, 150.0)
-                        .label(&i18n.get_msg("hud-tutorial_btn"))
+                        .label(&tutorial_label)
                         .label_font_id(self.fonts.cyri.conrod_id)
                         .label_font_size(self.fonts.cyri.scale(18))
                         .label_color(TEXT_COLOR)
                         .label_y(conrod_core::position::Relative::Scalar(2.0))
-                        .image_color(ENEMY_HP_COLOR)
+                        .image_color(ENEMY_HP_COLOR);
+                    #[cfg(not(target_os = "android"))]
+                    let tutorial_button = tutorial_button
+                        .bottom_left_with_margins_on(ui_widgets.window, 350.0, 150.0);
+                    #[cfg(target_os = "android")]
+                    let tutorial_button = {
+                        let phys = global_state.window.window().inner_size();
+                        let f = scale.scaled_resolution().y / phys.height as f64;
+                        tutorial_button.x_y(
+                            (phys.width as f64 * 0.20 - phys.width as f64 / 2.0) * f,
+                            (phys.height as f64 / 2.0 - phys.height as f64 * 0.45) * f,
+                        )
+                    };
+                    if tutorial_button
                         .set(self.ids.intro_button, ui_widgets)
                         .was_clicked()
                     {
                         self.show.intro = true;
                         self.show.want_grab = true;
                     }
+                    #[cfg(not(target_os = "android"))]
                     let tutorial_click_msg =
                         i18n.get_msg_ctx("hud-tutorial_click_here", &i18n::fluent_args! {
                             "key" => toggle_cursor_key.display_string(),
                         });
+                    #[cfg(target_os = "android")]
+                    let tutorial_click_msg = "Tap the Tutorial button!".to_string();
+                    let _ = &toggle_cursor_key;
                     Image::new(self.imgs.sp_indicator_arrow)
                         .w_h(20.0, 11.0)
                         .mid_top_with_margin_on(self.ids.intro_button, -20.0 + arrow_ani as f64)
@@ -4668,12 +4757,12 @@ impl Hud {
                         let quest_headline = i18n.get_msg("hud-temp_quest_headline");
                         let quest_text = i18n.get_msg("hud-temp_quest_text");
                         Image::new(self.imgs.quest_bg0)
-                            .w_h(404.0, 858.0)
+                            .w_h(404.0 * if cfg!(target_os = "android") { 0.82 } else { 1.0 }, 858.0 * if cfg!(target_os = "android") { 0.82 } else { 1.0 })
                             .middle_of(ui_widgets.window)
                             .set(self.ids.quest_bg, ui_widgets);
 
                         Text::new(&quest_headline)
-                            .mid_top_with_margin_on(self.ids.quest_bg, 310.0)
+                            .mid_top_with_margin_on(self.ids.quest_bg, if cfg!(target_os = "android") { 254.0 } else { 310.0 })
                             .font_size(self.fonts.cyri.scale(30))
                             .font_id(self.fonts.cyri.conrod_id)
                             .color(TEXT_BG)
@@ -4686,7 +4775,7 @@ impl Hud {
                             .set(self.ids.q_headline, ui_widgets);
 
                         Text::new(&quest_text)
-                            .mid_top_with_margin_on(self.ids.quest_bg, 360.0)
+                            .mid_top_with_margin_on(self.ids.quest_bg, if cfg!(target_os = "android") { 295.0 } else { 360.0 })
                             .w(350.0)
                             .font_size(self.fonts.cyri.scale(17))
                             .font_id(self.fonts.cyri.conrod_id)
@@ -4749,6 +4838,186 @@ impl Hud {
                 Intro::Never => {
                     self.show.intro = false;
                 },
+            }
+        }
+
+
+        // Android native touch controls overlay. Visual only: input is
+        // owned by window::Window::handle_touch_controls (pointer-id
+        // state machine in touch.rs), drawn here with Veloren's own
+        // button textures and font so it matches the HUD. Shown only in
+        // gameplay (cursor grabbed); menus use synthetic-mouse touch.
+        #[cfg(target_os = "android")]
+        if self.show.want_grab && self.show.ui {
+            let phys = global_state.window.window().inner_size();
+            let phys = Vec2::new(phys.width as f32, phys.height as f32);
+            if phys.x > 0.0 && phys.y > 0.0 {
+                let dp = global_state.window.scale_factor() as f32;
+                let inset = crate::android::safe_insets();
+                // Physical px -> scaled UI units (conrod origin is centre, y up).
+                let f = (scale.scaled_resolution().y / phys.y as f64) as f32;
+                let to_ui = |pos: Vec2<f32>| {
+                    (
+                        ((pos.x - phys.x / 2.0) * f) as f64,
+                        ((phys.y / 2.0 - pos.y) * f) as f64,
+                    )
+                };
+                let controls = crate::touch::TouchControls::layout(
+                    phys,
+                    dp,
+                    inset,
+                    global_state.window.touch_tutorial,
+                    global_state.window.touch_dead,
+                    global_state.window.touch.drawer_open,
+                );
+                self.ids
+                    .touch_controls
+                    .resize(controls.len(), &mut ui_widgets.widget_id_generator());
+                self.ids
+                    .touch_labels
+                    .resize(controls.len() + 1, &mut ui_widgets.widget_id_generator());
+                self.ids
+                    .touch_icons
+                    .resize(controls.len(), &mut ui_widgets.widget_id_generator());
+                // Chat typing is modal: only the utility row is
+                // drawn (Chat highlighted), cluster/joystick hidden
+                // so nothing looks tappable while typing captures
+                // GameInputs. Chat/Menu taps close it (run.rs).
+                let typing = Hud::is_captured::<widget::TextEdit>(ui_widgets);
+                for (i, control) in controls.iter().enumerate() {
+                    if typing && !control.utility {
+                        continue;
+                    }
+                    // The Tutorial target overlays the conrod button,
+                    // which is already drawn; don't draw it twice.
+                    if control.action == crate::touch::TouchAction::Tutorial {
+                        continue;
+                    }
+                    // While dead only Respawn is drawn/working.
+                    if global_state.window.touch_dead
+                        && control.action
+                            != crate::touch::TouchAction::Input(GameInput::Respawn)
+                    {
+                        continue;
+                    }
+                    // Empty label = invisible hotbar tap target
+                    // over the already-drawn slot.
+                    if control.label.is_empty() {
+                        continue;
+                    }
+                    let input = match control.action {
+                        crate::touch::TouchAction::Input(input) => Some(input),
+                        crate::touch::TouchAction::Drawer => None,
+                        crate::touch::TouchAction::Tutorial => unreachable!(),
+                    };
+                    let pressed = input.is_some_and(|input| {
+                        global_state.window.touch.pressed.contains(&input)
+                            || (typing && input == GameInput::Chat)
+                    });
+                    let (x, y) = to_ui(control.center);
+                    let d = (control.radius * 2.0 * f) as f64;
+                    // Respawn is a wide button; round buttons have
+                    // half == (radius, radius) so this is unchanged.
+                    let (bw, bh) = (
+                        (control.half.x * 2.0 * f) as f64,
+                        (control.half.y * 2.0 * f) as f64,
+                    );
+                    let respawn = input == Some(GameInput::Respawn);
+                    Image::new(if pressed {
+                        self.imgs.button_press
+                    } else {
+                        self.imgs.button
+                    })
+                    .w_h(bw, bh)
+                    .x_y(x, y)
+                    .color(Some(Color::Rgba(
+                        1.0,
+                        1.0,
+                        1.0,
+                        if pressed {
+                            0.9
+                        } else if respawn {
+                            0.85
+                        } else {
+                            // Semi-transparent: world shows through.
+                            0.45
+                        },
+                    )))
+                    .floating(true)
+                    .set(self.ids.touch_controls[i], ui_widgets);
+                    // Existing game icons where they exist, Cyri
+                    // text labels otherwise.
+                    let icon = match input {
+                        Some(GameInput::Inventory) => Some(self.imgs.icon_bag),
+                        Some(GameInput::Map) => Some(self.imgs.map_button),
+                        Some(GameInput::Chat) => Some(self.imgs.chat_arrow),
+                        Some(GameInput::Escape) => Some(self.imgs.settings),
+                        _ => None,
+                    };
+                    if let Some(icon) = icon {
+                        Image::new(icon)
+                            .w_h(d * 0.62, d * 0.62)
+                            .x_y(x, y)
+                            .color(Some(Color::Rgba(1.0, 1.0, 1.0, 0.9)))
+                            .floating(true)
+                            .set(self.ids.touch_icons[i], ui_widgets);
+                    } else {
+                        Text::new(control.label)
+                            .x_y(x, y)
+                            .center_justify()
+                            .font_id(self.fonts.cyri.conrod_id)
+                            .font_size(self.fonts.cyri.scale(if respawn {
+                                22
+                            } else if control.label.len() > 6 {
+                                12
+                            } else {
+                                15
+                            }))
+                            .color(TEXT_COLOR)
+                            .floating(true)
+                            .set(self.ids.touch_labels[i], ui_widgets);
+                    }
+                }
+                if typing {
+                    // Obvious modal state + how to leave it.
+                    let (hx, hy) = to_ui(Vec2::new(phys.x / 2.0, 30.0 * dp));
+                    Text::new("Chat open - tap Chat or Menu to close")
+                        .x_y(hx, hy)
+                        .center_justify()
+                        .font_id(self.fonts.cyri.conrod_id)
+                        .font_size(self.fonts.cyri.scale(16))
+                        .color(TEXT_COLOR)
+                        .floating(true)
+                        .set(self.ids.touch_labels[controls.len()], ui_widgets);
+                }
+                // Floating joystick (ghost base at rest position);
+                // hidden while dead, where only Respawn works, and
+                // while chat typing captures input.
+                if !global_state.window.touch_dead && !typing {
+                let (origin, knob, radius) = global_state.window.touch.joystick.unwrap_or_else(|| {
+                    let origin = Vec2::new(
+                        inset[0] + 54.0 * dp,
+                        phys.y - inset[3] - 54.0 * dp,
+                    );
+                    (origin, origin, 38.0 * dp)
+                });
+                let active = global_state.window.touch.joystick.is_some();
+                let (bx, by) = to_ui(origin);
+                let bd = (radius * 2.0 * f) as f64;
+                Image::new(self.imgs.button)
+                    .w_h(bd, bd)
+                    .x_y(bx, by)
+                    .color(Some(Color::Rgba(1.0, 1.0, 1.0, if active { 0.45 } else { 0.28 })))
+                    .floating(true)
+                    .set(self.ids.touch_joystick_base, ui_widgets);
+                let (kx, ky) = to_ui(knob);
+                Image::new(self.imgs.button_press)
+                    .w_h(bd * 0.48, bd * 0.48)
+                    .x_y(kx, ky)
+                    .color(Some(Color::Rgba(1.0, 1.0, 1.0, if active { 0.75 } else { 0.4 })))
+                    .floating(true)
+                    .set(self.ids.touch_joystick_knob, ui_widgets);
+                }
             }
         }
 
@@ -4946,6 +5215,45 @@ impl Hud {
 
         let cursor_grabbed = global_state.window.is_cursor_grabbed();
         let handled = match event {
+            WinEvent::TutorialButton => {
+                self.show.intro = true;
+                self.show.want_grab = true;
+                true
+            },
+            // Android pinch on the full map: same zoom variable and
+            // clamp as the mouse wheel in hud/map.rs (max 16, min
+            // map_size/world/2 with map_size 760), anchored at the
+            // pinch midpoint like the wheel anchors at the cursor.
+            WinEvent::MapPinchZoom(factor, midpoint_px) => {
+                if self.show.map {
+                    let zoom = global_state.settings.interface.map_zoom;
+                    let max_zoom = 16.0;
+                    let min_zoom =
+                        760.0 / self.world_map.1.reduce_partial_max() as f64 / 2.0;
+                    let new_zoom =
+                        (zoom * factor).clamp(min_zoom.min(max_zoom), max_zoom);
+                    if new_zoom != zoom {
+                        global_state.settings.interface.map_zoom = new_zoom;
+                        // Midpoint in UI units rel. window centre,
+                        // then rel. the map layer centre (46, -81)
+                        // from hud/map.rs layout constants.
+                        let phys = global_state.window.window().inner_size();
+                        let f = self.ui.scale().scaled_resolution().y
+                            / f64::from(phys.height.max(1));
+                        let rel = Vec2::new(
+                            (f64::from(midpoint_px.x) - f64::from(phys.width) / 2.0)
+                                * f
+                                - 46.0,
+                            (f64::from(phys.height) / 2.0
+                                - f64::from(midpoint_px.y))
+                                * f
+                                + 81.0,
+                        );
+                        self.map_drag += rel * (1.0 / new_zoom - 1.0 / zoom);
+                    }
+                }
+                true
+            },
             WinEvent::Ui(event) => {
                 if (self.typing() && event.is_keyboard() && self.show.ui)
                     || !(cursor_grabbed && event.is_keyboard_or_mouse())
@@ -4963,7 +5271,13 @@ impl Hud {
                 true
             },
             WinEvent::InputUpdate(GameInput::ToggleCursor, true) if !self.typing() => {
-                self.force_ungrab = !self.force_ungrab;
+                // Android has no cursor to free; force_ungrab there
+                // only stranded touch in synthetic-mouse mode with
+                // the cluster drawn but dead (bar Cursor button).
+                #[cfg(not(target_os = "android"))]
+                {
+                    self.force_ungrab = !self.force_ungrab;
+                }
                 true
             },
             WinEvent::InputUpdate(GameInput::AcceptGroupInvite, true) if !self.typing() => {
@@ -5201,7 +5515,13 @@ impl Hud {
             // Else the player is typing in chat
             WinEvent::InputUpdate(_key, _) => self.typing(),
             WinEvent::Focused(state) => {
-                self.force_ungrab = !state;
+                // Android: focus loss (keyboard/app switch) must not
+                // strand touch in synthetic-mouse mode on return.
+                #[cfg(not(target_os = "android"))]
+                {
+                    self.force_ungrab = !state;
+                }
+                let _ = state;
                 true
             },
             WinEvent::Moved(_) => {
@@ -5210,7 +5530,11 @@ impl Hud {
                 // TODO: this creates an issue where if you move the window then you need to
                 // close a menu to re-grab the mouse (and if one isn't already
                 // open you need to open and close a menu)
-                self.show.want_grab = false;
+                // Android surface moves must not kill gameplay touch.
+                #[cfg(not(target_os = "android"))]
+                {
+                    self.show.want_grab = false;
+                }
                 true
             },
             _ => false,
@@ -5300,6 +5624,11 @@ impl Hud {
 
         // Optimization: skip maintaining UI when it's off.
         if !self.show.ui {
+            #[cfg(target_os = "android")]
+            {
+                global_state.window.touch_typing = false;
+                crate::android::set_text_focus(crate::android::TextFocusSource::Conrod, false);
+            }
             return std::mem::take(&mut self.events);
         }
 
@@ -5332,6 +5661,23 @@ impl Hud {
             //Some(&pool),
             Some(proj_mat * view_mat * Mat4::translation_3d(-focus_off)),
         );
+
+        // Publish chat/search TextEdit focus for the Android soft
+        // keyboard sync (see crate::android::sync_soft_input), and
+        // the typing modal state for touch routing (android5: chat
+        // capture must never leave the cluster silently dead).
+        #[cfg(target_os = "android")]
+        {
+            let typing = self.typing();
+            if global_state.window.touch_typing != typing {
+                tracing::info!(typing, "chat/text typing state changed");
+            }
+            global_state.window.touch_typing = typing;
+            crate::android::set_text_focus(crate::android::TextFocusSource::Conrod, typing);
+        }
+        global_state.window.touch_want_grab = self.show.want_grab;
+        global_state.window.touch_map_open = self.show.map;
+        global_state.window.touch_bag_open = self.show.bag;
 
         events
     }

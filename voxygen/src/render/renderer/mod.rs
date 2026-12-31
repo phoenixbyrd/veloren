@@ -136,6 +136,13 @@ enum State {
 pub struct Renderer {
     device: wgpu::Device,
     queue: wgpu::Queue,
+    // Kept so the surface can be recreated after Android suspend/resume,
+    // when the old native window (and its VkSurfaceKHR) is destroyed.
+    instance: wgpu::Instance,
+    // Kept so surface capabilities can be re-queried when the surface
+    // is recreated after Android resume.
+    adapter: wgpu::Adapter,
+    suspended: bool,
     surface: wgpu::Surface<'static>,
     surface_config: wgpu::SurfaceConfiguration,
 
@@ -192,6 +199,53 @@ pub struct Renderer {
     max_texture_size: u32,
 }
 
+/// Pick a composite alpha mode the surface actually supports.
+///
+/// Desktop surfaces almost always support `Opaque`, but Android Vulkan
+/// surfaces may only support `Inherit` (observed on Adreno 750:
+/// `alpha_modes = [Inherit]`), and wgpu treats configuring an
+/// unsupported alpha mode as a fatal validation error. Prefer `Opaque`
+/// (previous behaviour everywhere it is supported), then `Inherit`,
+/// then whatever the surface offers first.
+fn select_alpha_mode(
+    supported: &[wgpu::CompositeAlphaMode],
+) -> wgpu::CompositeAlphaMode {
+    use wgpu::CompositeAlphaMode as Alpha;
+    [Alpha::Opaque, Alpha::Inherit]
+        .into_iter()
+        .find(|mode| supported.contains(mode))
+        .or_else(|| supported.first().copied())
+        .unwrap_or(Alpha::Opaque)
+}
+
+/// Pick a present mode the surface actually supports: the requested
+/// mode if offered, else `Fifo` (guaranteed by Vulkan), else the first
+/// offered mode Voxygen knows how to represent.
+fn select_present_mode(
+    requested: wgpu::PresentMode,
+    supported: &[wgpu::PresentMode],
+) -> wgpu::PresentMode {
+    if supported.contains(&requested) {
+        requested
+    } else if supported.contains(&wgpu::PresentMode::Fifo) {
+        wgpu::PresentMode::Fifo
+    } else {
+        supported
+            .iter()
+            .find(|mode| PresentMode::try_from(**mode).is_ok())
+            .or_else(|| supported.first())
+            .copied()
+            .unwrap_or(wgpu::PresentMode::Fifo)
+    }
+}
+
+/// Surface usage flags intersected with what the surface supports, so
+/// `Surface::configure` never requests an unsupported usage.
+fn surface_usage(supported: wgpu::TextureUsages) -> wgpu::TextureUsages {
+    let usage = wgpu::TextureUsages::RENDER_ATTACHMENT & supported;
+    if usage.is_empty() { supported } else { usage }
+}
+
 impl Renderer {
     /// Create a new `Renderer` from a variety of backend-specific components
     /// and the window targets.
@@ -209,6 +263,9 @@ impl Renderer {
         // Note that since we only have to enable this once globally, there is no point
         // in doing this on rerender.
         // Self::enable_seamless_cube_maps(&mut device);
+        #[cfg(target_os = "android")]
+        let backends = wgpu::Backends::VULKAN;
+        #[cfg(not(target_os = "android"))]
         let backends = std::env::var("WGPU_BACKEND")
             .ok()
             .and_then(|backend| match backend.to_lowercase().as_str() {
@@ -337,12 +394,26 @@ impl Renderer {
                     } else {
                         wgpu::Features::empty()
                     }
-                    | (adapter.features() & wgpu_profiler::GpuProfiler::ALL_WGPU_TIMER_FEATURES),
+                    | (adapter.features() & wgpu_profiler::GpuProfiler::ALL_WGPU_TIMER_FEATURES)
+                    | if cfg!(target_os = "android")
+                        && adapter.features().contains(wgpu::Features::PIPELINE_CACHE)
+                    {
+                        wgpu::Features::PIPELINE_CACHE
+                    } else {
+                        wgpu::Features::empty()
+                    },
                 required_limits,
                 experimental_features: wgpu::ExperimentalFeatures::disabled(),
                 memory_hints: wgpu::MemoryHints::Performance,
                 trace: wgpu::Trace::Off,
             }))?;
+
+        #[cfg(target_os = "android")]
+        if device.features().contains(wgpu::Features::PIPELINE_CACHE) {
+            crate::render::init_pipeline_cache(&device);
+        } else {
+            info!("pipeline cache: PIPELINE_CACHE feature unavailable on this adapter");
+        }
 
         // Set error handler for wgpu errors
         // This is better for use than their default because it includes the error in
@@ -372,24 +443,34 @@ impl Renderer {
         info!("Using {:?} as the surface format", format);
 
         let present_mode = other_modes.present_mode.into();
+        // Every field wgpu validates against surface capabilities is
+        // selected from those capabilities: format is formats[0]
+        // above, and present/alpha/usage go through the helpers.
+        // (Hardcoding alpha_mode Opaque panicked on Android, where
+        // the surface only supports Inherit.)
         let surface_config = wgpu::SurfaceConfiguration {
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            usage: surface_usage(surface_capabilities.usages),
             desired_maximum_frame_latency: 2,
             format,
-            width: dims.width,
-            height: dims.height,
-            present_mode: if surface_capabilities.present_modes.contains(&present_mode) {
-                present_mode
-            } else {
-                *surface_capabilities
-                    .present_modes
-                    .iter()
-                    .find(|mode| PresentMode::try_from(**mode).is_ok())
-                    .expect("There should never be no supported present modes")
-            },
-            alpha_mode: wgpu::CompositeAlphaMode::Opaque,
+            width: dims.width.max(1),
+            height: dims.height.max(1),
+            present_mode: select_present_mode(
+                present_mode,
+                &surface_capabilities.present_modes,
+            ),
+            alpha_mode: select_alpha_mode(&surface_capabilities.alpha_modes),
             view_formats: Vec::new(),
         };
+        info!(
+            "Surface config: format={:?} alpha_mode={:?} (supported {:?}) \
+             present_mode={:?} (supported {:?}) usage={:?}",
+            surface_config.format,
+            surface_config.alpha_mode,
+            surface_capabilities.alpha_modes,
+            surface_config.present_mode,
+            surface_capabilities.present_modes,
+            surface_config.usage,
+        );
 
         let supported_internal_formats = [wgpu::TextureFormat::Rgba16Float, format];
         let intermediate_format = supported_internal_formats
@@ -611,6 +692,9 @@ impl Renderer {
         Ok(Self {
             device,
             queue,
+            instance,
+            adapter,
+            suspended: false,
             surface,
             surface_config,
 
@@ -659,6 +743,50 @@ impl Renderer {
 
     /// Get the graphics backend being used.
     pub fn graphics_backend(&self) -> wgpu::Backend { self.graphics_backend }
+
+    /// Android suspend/resume: while suspended, no frames are recorded
+    /// (the native window and its swapchain are gone).
+    pub fn set_suspended(&mut self, suspended: bool) { self.suspended = suspended; }
+
+    /// Recreate the wgpu surface against the current native window
+    /// after Android resume, then reconfigure the swapchain at the
+    /// window's current size.
+    pub fn recreate_surface(&mut self, window: Arc<winit::window::Window>) {
+        let dims = window.inner_size();
+        match self.instance.create_surface(window) {
+            Ok(surface) => {
+                self.surface = surface;
+                if dims.width > 0 && dims.height > 0 {
+                    self.surface_config.width = dims.width;
+                    self.surface_config.height = dims.height;
+                    self.resolution = Vec2::new(dims.width, dims.height);
+                }
+                // The recreated surface is a new native window; its
+                // capabilities are not guaranteed identical to the
+                // original surface's, so re-select every
+                // caps-validated field before configuring. Format is
+                // kept: pipelines are built against it, and on the
+                // same display it does not change across resume.
+                let caps = self.surface.get_capabilities(&self.adapter);
+                self.surface_config.alpha_mode = select_alpha_mode(&caps.alpha_modes);
+                self.surface_config.present_mode =
+                    select_present_mode(self.surface_config.present_mode, &caps.present_modes);
+                self.surface_config.usage = surface_usage(caps.usages);
+                if !caps.formats.contains(&self.surface_config.format) {
+                    warn!(
+                        "Recreated surface does not list format {:?} (supported {:?}); \
+                         keeping it, pipelines are built against it",
+                        self.surface_config.format, caps.formats,
+                    );
+                }
+                self.surface.configure(&self.device, &self.surface_config);
+                info!("Recreated wgpu surface after resume ({}x{})", dims.width, dims.height);
+            },
+            Err(e) => {
+                error!(?e, "Failed to recreate wgpu surface after resume");
+            },
+        }
+    }
 
     /// Check the status of the intial pipeline creation
     /// Returns `None` if complete
@@ -762,6 +890,14 @@ impl Renderer {
 
     /// Resize internal render targets to match window render target dimensions.
     pub fn on_resize(&mut self, dims: Vec2<u32>) {
+        // While suspended (Android) the surface is invalid; the size is
+        // applied when the surface is recreated on resume.
+        if self.suspended {
+            if dims.x != 0 && dims.y != 0 {
+                self.resolution = dims;
+            }
+            return;
+        }
         // Avoid panics when creating texture with w,h of 0,0.
         if dims.x != 0 && dims.y != 0 {
             self.is_minimized = false;
@@ -769,6 +905,11 @@ impl Renderer {
             self.resolution = dims;
             self.surface_config.width = dims.x;
             self.surface_config.height = dims.y;
+            // surface_config's alpha/present/usage were selected from
+            // surface capabilities at creation and re-selected on
+            // surface recreation, so reconfiguring it here (and in
+            // the swapchain-recovery paths in start_recording_frame)
+            // cannot request an unsupported mode.
             self.surface.configure(&self.device, &self.surface_config);
 
             // Resize other render targets
@@ -1086,7 +1227,7 @@ impl Renderer {
             "Renderer::start_recording_frame"
         );
 
-        if self.is_minimized {
+        if self.is_minimized || self.suspended {
             return Ok(None);
         }
 
@@ -1691,4 +1832,60 @@ pub enum CullingMode {
     /// We only need to render shallow (i.e: in the overlapping region) and deep
     /// elements of the structure
     Underground,
+}
+
+#[cfg(test)]
+mod surface_caps_tests {
+    use super::{select_alpha_mode, select_present_mode, surface_usage};
+    use wgpu::{CompositeAlphaMode as Alpha, PresentMode as WgpuPresent, TextureUsages};
+
+    #[test]
+    fn alpha_prefers_opaque_when_supported() {
+        assert_eq!(
+            select_alpha_mode(&[Alpha::Inherit, Alpha::Opaque]),
+            Alpha::Opaque
+        );
+    }
+
+    #[test]
+    fn alpha_falls_back_to_inherit_on_android() {
+        // Adreno 750 / Android Vulkan surface caps from the phone log.
+        assert_eq!(select_alpha_mode(&[Alpha::Inherit]), Alpha::Inherit);
+    }
+
+    #[test]
+    fn alpha_falls_back_to_first_supported() {
+        assert_eq!(
+            select_alpha_mode(&[Alpha::PreMultiplied, Alpha::PostMultiplied]),
+            Alpha::PreMultiplied
+        );
+        assert_eq!(select_alpha_mode(&[]), Alpha::Opaque);
+    }
+
+    #[test]
+    fn present_mode_must_be_supported() {
+        assert_eq!(
+            select_present_mode(WgpuPresent::Mailbox, &[WgpuPresent::Fifo]),
+            WgpuPresent::Fifo
+        );
+        assert_eq!(
+            select_present_mode(
+                WgpuPresent::Mailbox,
+                &[WgpuPresent::Fifo, WgpuPresent::Mailbox]
+            ),
+            WgpuPresent::Mailbox
+        );
+    }
+
+    #[test]
+    fn usage_intersected_with_caps() {
+        assert_eq!(
+            surface_usage(TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC),
+            TextureUsages::RENDER_ATTACHMENT
+        );
+        assert_eq!(
+            surface_usage(TextureUsages::COPY_DST),
+            TextureUsages::COPY_DST
+        );
+    }
 }

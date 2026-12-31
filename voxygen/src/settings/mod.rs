@@ -1,3 +1,4 @@
+#[cfg(not(target_os = "android"))]
 use directories_next::UserDirs;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -55,6 +56,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
+        #[cfg(not(target_os = "android"))]
         let user_dirs = UserDirs::new().expect("System's $HOME directory path not found!");
 
         // Chooses a path to store the screenshots by the following order:
@@ -64,7 +66,17 @@ impl Default for Settings {
         // This only selects if there isn't already an entry in the settings file
         let screenshots_path = std::env::var_os("VOXYGEN_SCREENSHOT")
             .map(PathBuf::from)
-            .or_else(|| user_dirs.picture_dir().map(|dir| dir.join("veloren")))
+            .or_else(|| {
+                #[cfg(target_os = "android")]
+                {
+                    std::env::var_os("VELOREN_USERDATA")
+                        .map(|dir| PathBuf::from(dir).join("screenshots"))
+                }
+                #[cfg(not(target_os = "android"))]
+                {
+                    user_dirs.picture_dir().map(|dir| dir.join("veloren"))
+                }
+            })
             .or_else(|| {
                 std::env::current_exe()
                     .ok()

@@ -118,6 +118,10 @@ widget_ids! {
         chat_tabs[],
         chat_tab_tooltip_bg,
         chat_tab_tooltip_text,
+
+        // Android chat window Send / close-X buttons
+        chat_send,
+        chat_close,
     }
 }
 
@@ -250,6 +254,8 @@ pub enum Event {
     ResizeChat(Vec2<f64>),
     MoveChat(Vec2<f64>),
     DisableForceChat,
+    /// Android close-X: unfocus + hide, restoring gameplay touch.
+    Close,
 }
 
 impl Widget for Chat<'_> {
@@ -295,9 +301,53 @@ impl Widget for Chat<'_> {
         let force_chat = !(&self.global_state.settings.interface.toggle_chat);
         let chat_tabs = &chat_settings.chat_tabs;
         let current_chat_tab = chat_settings.chat_tab_index.and_then(|i| chat_tabs.get(i));
-        let chat_size = Vec2::new(chat_settings.chat_size_x, chat_settings.chat_size_y);
-        let chat_pos = Vec2::new(chat_settings.chat_pos_x, chat_settings.chat_pos_y);
-        let chat_box_input_width = chat_size.x - CHAT_ICON_WIDTH - 12.0;
+        // Android chat window (android5, James: "Could chat open an
+        // actual chat window with a text field for typing"): while
+        // the input is focused, the existing chat widget becomes a
+        // large centred window — readable history, finger-sized
+        // tabs/input/Send/close — instead of the small bottom-left
+        // desktop box. Unfocused, the compact box is unchanged.
+        // Keyboard: manifest adjustResize shrinks the surface, so
+        // the window bottom (input row) sits above the keyboard;
+        // the layout is anchored from the top utility row down, so
+        // it stays visible in the resized surface too.
+        let keyboard_capturer_early = ui.global_input().current.widget_capturing_keyboard;
+        let android_focused = cfg!(target_os = "android")
+            && (keyboard_capturer_early == Some(state.ids.chat_input)
+                || keyboard_capturer_early == Some(id));
+        let tab_h = if android_focused { 44.0 } else { CHAT_TAB_HEIGHT };
+        let input_row_h = if android_focused { 80.0 } else { 0.0 };
+        let (chat_size, chat_pos) = if android_focused {
+            let w = (ui.win_w * 0.66).min(1020.0);
+            let h = 260.0;
+            (
+                Vec2::new(w, h),
+                Vec2::new(
+                    (ui.win_w - w) / 2.0,
+                    // Below utility row + hint (~100u), tabs above
+                    // the message box, input row below it.
+                    (ui.win_h - 100.0 - tab_h - h - input_row_h).max(0.0),
+                ),
+            )
+        } else if cfg!(target_os = "android") {
+            // Unfocused feed: top-left under the utility row,
+            // clear of joystick/Sneak/Glide and screen centre
+            // (desktop default bottom-left sits under the left
+            // thumb). Size from settings, position fixed.
+            (
+                Vec2::new(chat_settings.chat_size_x, chat_settings.chat_size_y),
+                Vec2::new(10.0, (ui.win_h - chat_settings.chat_size_y - 140.0).max(0.0)),
+            )
+        } else {
+            (
+                Vec2::new(chat_settings.chat_size_x, chat_settings.chat_size_y),
+                Vec2::new(chat_settings.chat_pos_x, chat_settings.chat_pos_y),
+            )
+        };
+        let chat_box_input_width = chat_size.x
+            - CHAT_ICON_WIDTH
+            - 12.0
+            - if android_focused { 140.0 + 80.0 + 16.0 } else { 0.0 };
 
         if self.clear_messages {
             state.update(|s| s.messages.clear());
@@ -312,7 +362,7 @@ impl Widget for Chat<'_> {
 
         let chat_in_screen_upper = chat_pos.y > ui.win_h / 2.0;
 
-        if !chat_settings.lock_chat {
+        if !chat_settings.lock_chat && !android_focused {
             let pos_delta: Vec2<f64> = ui
                 .widget_input(state.ids.draggable_area)
                 .drags()
@@ -321,7 +371,7 @@ impl Widget for Chat<'_> {
                 .sum();
 
             let window_clamp =
-                Vec2::new(ui.win_w, ui.win_h) - Vec2::unit_y() * CHAT_TAB_HEIGHT - chat_size;
+                Vec2::new(ui.win_w, ui.win_h) - Vec2::unit_y() * tab_h - chat_size;
 
             let new_pos = (chat_pos + pos_delta)
                 .map(|e| e.max(0.))
@@ -516,8 +566,9 @@ impl Widget for Chat<'_> {
             }
 
             let (color, icon) = render_chat_mode(&state.input.mode, self.imgs);
+            let icon_sz = if android_focused { 32.0 } else { CHAT_ICON_WIDTH };
             Image::new(icon)
-                .w_h(CHAT_ICON_WIDTH, CHAT_ICON_HEIGHT)
+                .w_h(icon_sz, icon_sz)
                 .top_left_with_margin_on(state.ids.chat_input_bg, 2.0)
                 .set(state.ids.chat_input_icon, ui);
 
@@ -528,7 +579,11 @@ impl Widget for Chat<'_> {
                 .restrict_to_height(false)
                 .color(color)
                 .line_spacing(2.0)
-                .font_size(self.fonts.universal.scale(15))
+                .font_size(self.fonts.universal.scale(if android_focused {
+                    20
+                } else {
+                    15
+                }))
                 .font_id(self.fonts.universal.conrod_id);
 
             if let Some(pos) = force_cursor {
@@ -536,11 +591,20 @@ impl Widget for Chat<'_> {
             }
 
             let y = match text_edit.get_y_dimension(ui) {
-                Dimension::Absolute(y) => y + 6.0,
-                _ => 0.0,
+                Dimension::Absolute(y) => (y + 6.0).max(input_row_h),
+                _ => input_row_h,
             };
             Rectangle::fill([chat_size.x, y])
-                .rgba(0.0, 0.0, 0.0, chat_settings.chat_opacity)
+                .rgba(
+                    0.0,
+                    0.0,
+                    0.0,
+                    if android_focused {
+                        chat_settings.chat_opacity.max(0.85)
+                    } else {
+                        chat_settings.chat_opacity
+                    },
+                )
                 .w(chat_size.x)
                 .and(|r| {
                     if chat_in_screen_upper {
@@ -589,7 +653,16 @@ impl Widget for Chat<'_> {
 
         // Message box
         Rectangle::fill([chat_size.x, chat_size.y])
-            .rgba(0.0, 0.0, 0.0, chat_settings.chat_opacity)
+            .rgba(
+                0.0,
+                0.0,
+                0.0,
+                if android_focused {
+                    chat_settings.chat_opacity.max(0.85)
+                } else {
+                    chat_settings.chat_opacity
+                },
+            )
             .and(|r| {
                 if input_focused && !chat_in_screen_upper {
                     r.up_from(
@@ -698,7 +771,11 @@ impl Widget for Chat<'_> {
                 // fn format_message called below
 
                 let text = Text::new(text)
-                    .font_size(self.fonts.universal.scale(15))
+                    .font_size(self.fonts.universal.scale(if android_focused {
+                        19
+                    } else {
+                        15
+                    }))
                     .font_id(self.fonts.universal.conrod_id)
                     .w(chat_size.x - CHAT_ICON_WIDTH - 1.0)
                     .wrap_by_word()
@@ -765,16 +842,22 @@ impl Widget for Chat<'_> {
             state.update(|s| s.tabs_last_hover_pulse = Some(self.pulse));
         }
 
-        if let Some(time_since_hover) = state
-            .tabs_last_hover_pulse
-            .map(|t| self.pulse - t)
-            .filter(|t| t <= &1.5)
-        {
-            let alpha = 1.0 - (time_since_hover / 1.5).powi(4);
-            let shading = color::rgba(1.0, 0.82, 0.27, chat_settings.chat_opacity * alpha);
+        // Android chat window: tabs always visible/tappable (no
+        // hover on touch), finger height, no fade.
+        let tab_alpha = if android_focused {
+            Some(1.0)
+        } else {
+            state
+                .tabs_last_hover_pulse
+                .map(|t| self.pulse - t)
+                .filter(|t| t <= &1.5)
+                .map(|time_since_hover| 1.0 - (time_since_hover / 1.5).powi(4))
+        };
+        if let Some(alpha) = tab_alpha {
+            let shading = color::rgba(1.0, 0.82, 0.27, if android_focused { chat_settings.chat_opacity.max(0.85) } else { chat_settings.chat_opacity } * alpha);
 
-            Rectangle::fill([chat_size.x, CHAT_TAB_HEIGHT])
-                .rgba(0.0, 0.0, 0.0, chat_settings.chat_opacity * alpha)
+            Rectangle::fill([chat_size.x, tab_h])
+                .rgba(0.0, 0.0, 0.0, if android_focused { chat_settings.chat_opacity.max(0.85) } else { chat_settings.chat_opacity } * alpha)
                 .up_from(state.ids.message_box_bg, 0.0)
                 .set(state.ids.chat_tab_align, ui);
             if ui
@@ -790,12 +873,12 @@ impl Widget for Chat<'_> {
                 self.imgs.nothing
             })
             .top_left_with_margins_on(state.ids.chat_tab_align, 0.0, 0.0)
-            .w_h(CHAT_TAB_ALL_WIDTH, CHAT_TAB_HEIGHT)
+            .w_h(if android_focused { 90.0 } else { CHAT_TAB_ALL_WIDTH }, tab_h)
             .hover_image(self.imgs.selection_hover)
             .hover_image(self.imgs.selection_press)
             .image_color(shading)
             .label(&self.localized_strings.get_msg("hud-chat-all"))
-            .label_font_size(self.fonts.cyri.scale(14))
+            .label_font_size(self.fonts.cyri.scale(if android_focused { 17 } else { 14 }))
             .label_font_id(self.fonts.cyri.conrod_id)
             .label_color(TEXT_COLOR.alpha(alpha))
             .set(state.ids.chat_tab_all, ui)
@@ -804,7 +887,8 @@ impl Widget for Chat<'_> {
                 events.push(Event::ChangeChatTab(None));
             }
 
-            let chat_tab_width = (chat_size.x - CHAT_TAB_ALL_WIDTH) / (MAX_CHAT_TABS as f64);
+            let chat_tab_width = (chat_size.x - if android_focused { 90.0 } else { CHAT_TAB_ALL_WIDTH })
+                / (MAX_CHAT_TABS as f64);
 
             if state.ids.chat_tabs.len() < chat_tabs.len() {
                 state.update(|s| {
@@ -819,12 +903,12 @@ impl Widget for Chat<'_> {
                 } else {
                     self.imgs.nothing
                 })
-                .w_h(chat_tab_width, CHAT_TAB_HEIGHT)
+                .w_h(chat_tab_width, tab_h)
                 .hover_image(self.imgs.selection_hover)
                 .press_image(self.imgs.selection_press)
                 .image_color(shading)
                 .label(chat_tab.label.as_str())
-                .label_font_size(self.fonts.cyri.scale(14))
+                .label_font_size(self.fonts.cyri.scale(if android_focused { 17 } else { 14 }))
                 .label_font_id(self.fonts.cyri.conrod_id)
                 .label_color(TEXT_COLOR.alpha(alpha))
                 .right_from(
@@ -876,11 +960,48 @@ impl Widget for Chat<'_> {
             }
         }
 
+        // Android chat window Send + close-X, finger-sized
+        // (80u tall = 160px = ~46dp at density 3.5), anchored to
+        // the input row's right end. Send uses the exact Enter
+        // path below; Close unfocuses via Event::Close.
+        let mut send_clicked = false;
+        if android_focused {
+            if Button::image(self.imgs.close_btn)
+                .w_h(80.0, input_row_h)
+                .hover_image(self.imgs.close_btn_hover)
+                .press_image(self.imgs.close_btn_press)
+                .bottom_right_with_margins_on(state.ids.chat_input_bg, 0.0, 0.0)
+                .parent(id)
+                .set(state.ids.chat_close, ui)
+                .was_clicked()
+            {
+                events.push(Event::Close);
+            }
+            if Button::image(self.imgs.button)
+                .w_h(140.0, input_row_h)
+                .hover_image(self.imgs.button_hover)
+                .press_image(self.imgs.button_press)
+                .left_from(state.ids.chat_close, 8.0)
+                .label("Send")
+                .label_font_size(self.fonts.cyri.scale(19))
+                .label_font_id(self.fonts.cyri.conrod_id)
+                .label_color(TEXT_COLOR)
+                .parent(id)
+                .set(state.ids.chat_send, ui)
+                .was_clicked()
+            {
+                send_clicked = true;
+            }
+        }
+
         // Chat Arrow
         // Check if already at bottom.
         if !Self::scrolled_to_bottom(state, ui)
             && Button::image(self.imgs.chat_arrow)
-                .w_h(20.0, 20.0)
+                .w_h(
+                    if android_focused { 56.0 } else { 20.0 },
+                    if android_focused { 56.0 } else { 20.0 },
+                )
                 .hover_image(self.imgs.chat_arrow_mo)
                 .press_image(self.imgs.chat_arrow_press)
                 .top_right_with_margins_on(state.ids.message_box_bg, 0.0, -22.0)
@@ -924,22 +1045,24 @@ impl Widget for Chat<'_> {
         } else if keyboard_capturer == Some(id) {
             events.push(Event::Focus(state.ids.chat_input));
         }
-        // If either Return or Enter is pressed and the input box is not empty, send the current
-        // message.
-        else if ui
-            .widget_input(state.ids.chat_input)
-            .presses()
-            .key()
-            .any(|key_press| {
-                let has_message = !state.input.message.is_empty();
-                let pressed = matches!(key_press.key, Key::Return | Key::NumPadEnter);
-                if pressed {
-                    // If chat was hidden, scroll to bottom the next time it is opened
-                    state.update(|s| s.scroll_next |= force_chat);
-                    events.push(Event::DisableForceChat);
-                }
-                has_message && pressed
-            })
+        // If either Return or Enter is pressed (or the Android
+        // Send button tapped) and the input box is not empty, send
+        // the current message.
+        else if (send_clicked && !state.input.message.is_empty())
+            || ui
+                .widget_input(state.ids.chat_input)
+                .presses()
+                .key()
+                .any(|key_press| {
+                    let has_message = !state.input.message.is_empty();
+                    let pressed = matches!(key_press.key, Key::Return | Key::NumPadEnter);
+                    if pressed {
+                        // If chat was hidden, scroll to bottom the next time it is opened
+                        state.update(|s| s.scroll_next |= force_chat);
+                        events.push(Event::DisableForceChat);
+                    }
+                    has_message && pressed
+                })
         {
             let msg = state.input.message.clone();
             state.update(|s| {

@@ -131,7 +131,7 @@ impl Widget for Controls<'_> {
             .parent(state.ids.window)
             .set(state.ids.window_r, ui);
         Scrollbar::y_axis(state.ids.window)
-            .thickness(5.0)
+            .thickness(if cfg!(target_os = "android") { 14.0 } else { 5.0 })
             .rgba(0.33, 0.33, 0.33, 1.0)
             .set(state.ids.window_scrollbar, ui);
 
@@ -607,7 +607,7 @@ impl Widget for Controls<'_> {
                         .localized_strings
                         .get_msg("hud-settings-reset_keybinds"),
                 )
-                .label_font_size(self.fonts.cyri.scale(14))
+                .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                 .label_color(TEXT_COLOR)
                 .label_font_id(self.fonts.cyri.conrod_id)
                 .label_y(Relative::Scalar(2.0))
@@ -751,7 +751,7 @@ impl Widget for Controls<'_> {
                     self.imgs.checkbox_checked,
                 )
                 .down_from(state.ids.gamepad_option_dropdown, 10.0)
-                .w_h(18.0, 18.0)
+                .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
                 .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
                 .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
                 .set(state.ids.gamelayer_mod1_checkbox, ui);
@@ -773,7 +773,7 @@ impl Widget for Controls<'_> {
                     self.imgs.checkbox_checked,
                 )
                 .down_from(state.ids.gamelayer_mod1_checkbox, 10.0)
-                .w_h(18.0, 18.0)
+                .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
                 .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
                 .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
                 .set(state.ids.gamelayer_mod2_checkbox, ui);

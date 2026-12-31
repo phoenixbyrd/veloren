@@ -146,7 +146,7 @@ impl RainOcclusionFigurePipeline {
             },
             fragment: None,
             multiview: None,
-            cache: None,
+            cache: crate::render::pipeline_cache(),
         });
 
         Self {
@@ -217,7 +217,7 @@ impl RainOcclusionPipeline {
             },
             fragment: None,
             multiview: None,
-            cache: None,
+            cache: crate::render::pipeline_cache(),
         });
 
         Self {

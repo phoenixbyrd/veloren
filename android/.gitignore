@@ -1,0 +1,4 @@
+*.keystore
+*-keystore.env
+build/
+*.apk

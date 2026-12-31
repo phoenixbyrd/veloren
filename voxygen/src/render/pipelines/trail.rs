@@ -137,7 +137,7 @@ impl TrailPipeline {
                 compilation_options: Default::default(),
             }),
             multiview: None,
-            cache: None,
+            cache: crate::render::pipeline_cache(),
         });
 
         Self {

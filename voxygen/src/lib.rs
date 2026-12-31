@@ -11,6 +11,9 @@
 
 #[macro_use]
 pub mod ui;
+#[cfg(target_os = "android")]
+pub mod android;
+pub mod app;
 pub mod audio;
 pub mod cli;
 pub mod cmd;
@@ -32,6 +35,7 @@ pub mod session;
 pub mod settings;
 #[cfg(feature = "singleplayer")]
 pub mod singleplayer;
+pub mod touch;
 pub mod window;
 
 #[cfg(feature = "singleplayer")]
@@ -88,6 +92,20 @@ impl GlobalState {
     pub fn on_play_state_changed(&mut self) {
         self.window.grab_cursor(false);
         self.window.needs_refresh_resize();
+        // The outgoing state's UI stops publishing text-field focus;
+        // clear it so the soft keyboard doesn't stick across screens.
+        // The incoming state republishes on its first maintain.
+        #[cfg(target_os = "android")]
+        {
+            crate::android::clear_text_focus();
+            // Touch modal flags are HUD-published; don't let a stale
+            // typing/map/bag/dead state route touches in the next
+            // state. The incoming HUD republishes on first maintain.
+            self.window.touch_typing = false;
+            self.window.touch_map_open = false;
+            self.window.touch_bag_open = false;
+            self.window.touch_dead = false;
+        }
     }
 
     pub fn maintain(&mut self) {

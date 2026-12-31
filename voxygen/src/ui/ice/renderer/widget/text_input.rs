@@ -124,6 +124,10 @@ impl text_input::Renderer for IcedRenderer {
         state: &text_input::State,
         _style_sheet: &Self::Style,
     ) -> Self::Output {
+        if state.is_focused() {
+            self.text_input_focused = true;
+        }
+
         let is_mouse_over = bounds.contains(cursor_position);
 
         // Note: will be useful in the future if we vary the style with the state of the

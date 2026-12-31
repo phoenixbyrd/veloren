@@ -168,24 +168,24 @@ impl Widget for SettingsWindow<'_> {
 
         // Frame
         Image::new(self.imgs.settings_bg)
-            .w_h(1052.0, 886.0)
+            .w_h(1052.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 }, 886.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 })
             .mid_top_with_margin_on(ui.window, 5.0)
             .color(Some(UI_MAIN))
             .set(state.ids.settings_bg, ui);
 
         Image::new(self.imgs.settings_frame)
-            .w_h(1052.0, 886.0)
+            .w_h(1052.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 }, 886.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 })
             .middle_of(state.ids.settings_bg)
             .color(Some(UI_HIGHLIGHT_0))
             .set(state.ids.frame, ui);
 
         // Content Alignment
-        Rectangle::fill_with([814.0, 834.0], color::TRANSPARENT)
+        Rectangle::fill_with([814.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 }, 834.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 }], color::TRANSPARENT)
             .top_right_with_margins_on(state.ids.frame, 46.0, 2.0)
             .set(state.ids.settings_content_align, ui);
 
         // Tabs Content Alignment
-        Rectangle::fill_with([232.0, 814.0], color::TRANSPARENT)
+        Rectangle::fill_with([232.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 }, 814.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 }], color::TRANSPARENT)
             .top_left_with_margins_on(state.ids.frame, 44.0, 2.0)
             .scroll_kids()
             .scroll_kids_vertically()
@@ -210,7 +210,7 @@ impl Widget for SettingsWindow<'_> {
 
         // X-Button
         if Button::image(self.imgs.close_btn)
-            .w_h(24.0, 25.0)
+            .w_h(if cfg!(target_os = "android") { 44.0 } else { 24.0 }, if cfg!(target_os = "android") { 44.0 } else { 25.0 })
             .hover_image(self.imgs.close_btn_hover)
             .press_image(self.imgs.close_btn_press)
             .top_right_with_margins_on(state.ids.frame, 0.0, 0.0)
@@ -236,7 +236,7 @@ impl Widget for SettingsWindow<'_> {
             } else {
                 self.imgs.nothing
             })
-            .w_h(230.0, 48.0)
+            .w_h(if cfg!(target_os = "android") { 183.0 } else { 230.0 }, 48.0)
             .hover_image(self.imgs.selection_hover)
             .press_image(self.imgs.selection_press)
             .image_color(color::rgba(1.0, 0.82, 0.27, 1.0))

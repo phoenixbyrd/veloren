@@ -137,9 +137,9 @@ impl Widget for BuffsBar<'_> {
                 5.0,
             )
         })
-        .title_font_size(self.fonts.cyri.scale(15))
+        .title_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 18 } else { 15 }))
         .parent(ui.window)
-        .desc_font_size(self.fonts.cyri.scale(12))
+        .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
         .font_id(self.fonts.cyri.conrod_id)
         .desc_text_color(TEXT_COLOR);
         let buff_icons = BuffIcon::icons_vec(self.buffs, self.stance);
@@ -498,7 +498,7 @@ impl Widget for BuffsBar<'_> {
                     }
                     Text::new(&remaining_time)
                         .down_from(*timer_id, 1.0)
-                        .font_size(self.fonts.cyri.scale(10))
+                        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 14 } else { 10 }))
                         .font_id(self.fonts.cyri.conrod_id)
                         .graphics_for(*timer_id)
                         .color(TEXT_COLOR)

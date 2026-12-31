@@ -192,7 +192,7 @@ impl Widget for Interface<'_> {
             .parent(state.ids.window)
             .set(state.ids.window_r, ui);
         Scrollbar::y_axis(state.ids.window)
-            .thickness(5.0)
+            .thickness(if cfg!(target_os = "android") { 14.0 } else { 5.0 })
             .rgba(0.33, 0.33, 0.33, 1.0)
             .set(state.ids.window_scrollbar, ui);
 
@@ -220,7 +220,7 @@ impl Widget for Interface<'_> {
             self.imgs.checkbox,
             self.imgs.checkbox_checked,
         )
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .down_from(state.ids.general_txt, 20.0)
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -234,7 +234,7 @@ impl Widget for Interface<'_> {
 
         Text::new(&self.localized_strings.get_msg("hud-settings-loading_tips"))
             .right_from(state.ids.load_tips_button, 10.0)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .font_id(self.fonts.cyri.conrod_id)
             .graphics_for(state.ids.load_tips_button)
             .color(TEXT_COLOR)
@@ -246,7 +246,7 @@ impl Widget for Interface<'_> {
             self.imgs.checkbox,
             self.imgs.checkbox_checked,
         )
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .down_from(state.ids.load_tips_button, 8.0)
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -258,7 +258,7 @@ impl Widget for Interface<'_> {
 
         Text::new(&self.localized_strings.get_msg("hud-settings-debug_info"))
             .right_from(state.ids.debug_button, 10.0)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .font_id(self.fonts.cyri.conrod_id)
             .graphics_for(state.ids.debug_button)
             .color(TEXT_COLOR)
@@ -270,7 +270,7 @@ impl Widget for Interface<'_> {
             self.imgs.checkbox,
             self.imgs.checkbox_checked,
         )
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .down_from(state.ids.debug_button, 8.0)
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -282,7 +282,7 @@ impl Widget for Interface<'_> {
 
         Text::new(&self.localized_strings.get_msg("hud-settings-show_hitboxes"))
             .right_from(state.ids.hitboxes_button, 10.0)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .font_id(self.fonts.cyri.conrod_id)
             .graphics_for(state.ids.hitboxes_button)
             .color(TEXT_COLOR)
@@ -294,7 +294,7 @@ impl Widget for Interface<'_> {
             self.imgs.checkbox,
             self.imgs.checkbox_checked,
         )
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .down_from(state.ids.hitboxes_button, 8.0)
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -306,7 +306,7 @@ impl Widget for Interface<'_> {
 
         Text::new(&self.localized_strings.get_msg("hud-settings-show_chat"))
             .right_from(state.ids.chat_button, 10.0)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .font_id(self.fonts.cyri.conrod_id)
             .graphics_for(state.ids.chat_button)
             .color(TEXT_COLOR)
@@ -321,7 +321,7 @@ impl Widget for Interface<'_> {
             self.imgs.checkbox,
             self.imgs.checkbox_checked,
         )
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .down_from(state.ids.chat_button, 8.0)
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -343,7 +343,7 @@ impl Widget for Interface<'_> {
                 .get_msg("hud-settings-draggable_windows"),
         )
         .right_from(state.ids.draggable_windows_button, 10.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .graphics_for(state.ids.draggable_windows_button)
         .color(TEXT_COLOR)
@@ -358,7 +358,7 @@ impl Widget for Interface<'_> {
             self.imgs.checkbox,
             self.imgs.checkbox_checked,
         )
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .down_from(state.ids.draggable_windows_button, 8.0)
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -380,7 +380,7 @@ impl Widget for Interface<'_> {
                 .get_msg("hud-settings-biome_change_popups"),
         )
         .right_from(state.ids.biome_change_popups_button, 10.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .graphics_for(state.ids.biome_change_popups_button)
         .color(TEXT_COLOR)
@@ -395,7 +395,7 @@ impl Widget for Interface<'_> {
             self.imgs.checkbox,
             self.imgs.checkbox_checked,
         )
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .down_from(state.ids.biome_change_popups_button, 8.0)
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -417,7 +417,7 @@ impl Widget for Interface<'_> {
                 .get_msg("hud-settings-compact_item_slots"),
         )
         .right_from(state.ids.compact_item_slots_button, 10.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .graphics_for(state.ids.compact_item_slots_button)
         .color(TEXT_COLOR)
@@ -429,7 +429,7 @@ impl Widget for Interface<'_> {
             self.imgs.checkbox,
             self.imgs.checkbox_checked,
         )
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .down_from(state.ids.compact_item_slots_button, 8.0)
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -445,7 +445,7 @@ impl Widget for Interface<'_> {
                 .get_msg("hud-settings-show_hotkey_hints"),
         )
         .right_from(state.ids.hotkey_hints_button, 10.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .graphics_for(state.ids.hotkey_hints_button)
         .color(TEXT_COLOR)
@@ -458,7 +458,7 @@ impl Widget for Interface<'_> {
                 .get_msg("hud-settings-row_background_opacity"),
         )
         .down_from(state.ids.hotkey_hints_button, 10.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.row_background_opacity_text, ui);
@@ -470,7 +470,7 @@ impl Widget for Interface<'_> {
             self.imgs.slider_indicator,
             self.imgs.slider,
         )
-        .w_h(104.0, 22.0)
+        .w_h(104.0, if cfg!(target_os = "android") { 40.0 } else { 22.0 })
         .down_from(state.ids.row_background_opacity_text, 8.0)
         .track_breadth(12.0)
         .slider_length(10.0)
@@ -482,7 +482,7 @@ impl Widget for Interface<'_> {
 
         Text::new(&format!("{:.3}", row_opacity))
             .right_from(state.ids.row_background_opacity_slider, 8.0)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .graphics_for(state.ids.row_background_opacity_slider)
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
@@ -495,7 +495,7 @@ impl Widget for Interface<'_> {
                 .get_msg("hud-settings-pause_menu_overlay_opacity"),
         )
         .down_from(state.ids.row_background_opacity_slider, 10.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.pause_menu_overlay_opacity_text, ui);
@@ -507,7 +507,7 @@ impl Widget for Interface<'_> {
             self.imgs.slider_indicator,
             self.imgs.slider,
         )
-        .w_h(104.0, 22.0)
+        .w_h(104.0, if cfg!(target_os = "android") { 40.0 } else { 22.0 })
         .down_from(state.ids.pause_menu_overlay_opacity_text, 8.0)
         .track_breadth(12.0)
         .slider_length(10.0)
@@ -519,7 +519,7 @@ impl Widget for Interface<'_> {
 
         Text::new(&format!("{:.3}", pause_overlay_opacity))
             .right_from(state.ids.pause_menu_overlay_opacity_slider, 8.0)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .graphics_for(state.ids.pause_menu_overlay_opacity_slider)
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
@@ -566,7 +566,7 @@ impl Widget for Interface<'_> {
                 .get_msg("hud-settings-relative_scaling"),
         )
         .right_from(state.ids.relative_to_win_button, 10.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .graphics_for(state.ids.relative_to_win_button)
         .color(TEXT_COLOR)
@@ -605,7 +605,7 @@ impl Widget for Interface<'_> {
                 .get_msg("hud-settings-custom_scaling"),
         )
         .right_from(state.ids.absolute_scale_button, 10.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .graphics_for(state.ids.absolute_scale_button)
         .color(TEXT_COLOR)
@@ -620,7 +620,7 @@ impl Widget for Interface<'_> {
                 self.imgs.slider_indicator,
                 self.imgs.slider,
             )
-            .w_h(208.0, 22.0)
+            .w_h(208.0, if cfg!(target_os = "android") { 40.0 } else { 22.0 })
             .right_from(state.ids.absolute_scale_text, 12.0)
             .track_breadth(30.0)
             .slider_length(10.0)
@@ -641,10 +641,10 @@ impl Widget for Interface<'_> {
                     .collect::<Vec<String>>(),
                 selected,
             )
-            .w_h(208.0, 22.0)
+            .w_h(208.0, if cfg!(target_os = "android") { 40.0 } else { 22.0 })
             .color(MENU_BG)
             .label_color(TEXT_COLOR)
-            .label_font_size(self.fonts.cyri.scale(10))
+            .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 10 }))
             .down_from(state.ids.ui_scale_slider, 6.0)
             .set(state.ids.ui_scale_list, ui)
             {
@@ -653,14 +653,14 @@ impl Widget for Interface<'_> {
             // Custom Scaling Text
             Text::new(&format!("{:.2}", scale))
                 .right_from(state.ids.ui_scale_slider, 10.0)
-                .font_size(self.fonts.cyri.scale(14))
+                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                 .font_id(self.fonts.cyri.conrod_id)
                 .color(TEXT_COLOR)
                 .set(state.ids.ui_scale_value, ui);
         } else {
             // Grey and unfunctional slider when Relative is selected
             ImageSlider::continuous(0.0, 0.0, 1.0, self.imgs.nothing, self.imgs.slider)
-                .w_h(208.0, 22.0)
+                .w_h(208.0, if cfg!(target_os = "android") { 40.0 } else { 22.0 })
                 .right_from(state.ids.absolute_scale_text, 10.0)
                 .track_breadth(12.0)
                 .slider_length(10.0)
@@ -809,7 +809,7 @@ impl Widget for Interface<'_> {
             .set(state.ids.ch_title, ui);
         Text::new(&self.localized_strings.get_msg("hud-settings-opacity"))
             .right_from(state.ids.ch_3_bg, 20.0)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.ch_transp_text, ui);
@@ -821,7 +821,7 @@ impl Widget for Interface<'_> {
             self.imgs.slider_indicator,
             self.imgs.slider,
         )
-        .w_h(104.0, 22.0)
+        .w_h(104.0, if cfg!(target_os = "android") { 40.0 } else { 22.0 })
         .down_from(state.ids.ch_transp_text, 8.0)
         .track_breadth(12.0)
         .slider_length(10.0)
@@ -833,7 +833,7 @@ impl Widget for Interface<'_> {
 
         Text::new(&format!("{:.2}", crosshair_opacity,))
             .right_from(state.ids.ch_transp_slider, 8.0)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .graphics_for(state.ids.ch_transp_slider)
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
@@ -853,7 +853,7 @@ impl Widget for Interface<'_> {
                 ShortcutNumbers::Off => self.imgs.checkbox,
             },
         )
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .hover_image(
             match self.global_state.settings.interface.shortcut_numbers {
                 ShortcutNumbers::On => self.imgs.checkbox_checked_mo,
@@ -881,7 +881,7 @@ impl Widget for Interface<'_> {
                 .get_msg("hud-settings-toggle_shortcuts"),
         )
         .right_from(state.ids.show_shortcuts_button, 10.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.show_shortcuts_text, ui);
@@ -912,7 +912,7 @@ impl Widget for Interface<'_> {
                 .get_msg("hud-settings-buffs_skillbar"),
         )
         .right_from(state.ids.buff_pos_bar_button, 10.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .graphics_for(state.ids.buff_pos_bar_button)
         .color(TEXT_COLOR)
@@ -939,7 +939,7 @@ impl Widget for Interface<'_> {
         }
         Text::new(&self.localized_strings.get_msg("hud-settings-buffs_mmap"))
             .right_from(state.ids.buff_pos_map_button, 10.0)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .font_id(self.fonts.cyri.conrod_id)
             .graphics_for(state.ids.buff_pos_map_button)
             .color(TEXT_COLOR)
@@ -957,7 +957,7 @@ impl Widget for Interface<'_> {
             self.imgs.checkbox,
             self.imgs.checkbox_checked,
         )
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .down_from(state.ids.slots_title, 20.0)
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -969,7 +969,7 @@ impl Widget for Interface<'_> {
         }
         Text::new(&self.localized_strings.get_msg("hud-settings-use_prefixes"))
             .right_from(state.ids.slots_use_prefixes_radio, 10.0)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .font_id(self.fonts.cyri.conrod_id)
             .graphics_for(state.ids.slots_use_prefixes_radio)
             .color(TEXT_COLOR)
@@ -988,7 +988,7 @@ impl Widget for Interface<'_> {
             )
             .down_from(state.ids.slots_use_prefixes_radio, 8.0)
             .right_from(state.ids.slots_use_prefixes_radio, 10.0)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.slots_prefix_switch_point_text, ui);
@@ -999,7 +999,7 @@ impl Widget for Interface<'_> {
                 self.imgs.slider_indicator,
                 self.imgs.slider,
             )
-            .w_h(208.0, 22.0)
+            .w_h(208.0, if cfg!(target_os = "android") { 40.0 } else { 22.0 })
             .down_from(state.ids.slots_prefix_switch_point_text, 8.0)
             .track_breadth(30.0)
             .slider_length(10.0)
@@ -1010,7 +1010,7 @@ impl Widget for Interface<'_> {
             }
             Text::new(&format!("{prefix_switch_point}"))
                 .right_from(state.ids.slots_prefix_switch_point_slider, 10.0)
-                .font_size(self.fonts.cyri.scale(14))
+                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                 .graphics_for(state.ids.slots_prefix_switch_point_slider)
                 .font_id(self.fonts.cyri.conrod_id)
                 .color(TEXT_COLOR)
@@ -1046,7 +1046,7 @@ impl Widget for Interface<'_> {
             self.imgs.checkbox,
             self.imgs.checkbox_checked,
         )
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .down_from(state.ids.sct_title, 20.0)
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -1061,7 +1061,7 @@ impl Widget for Interface<'_> {
                 .get_msg("hud-settings-scrolling_combat_text"),
         )
         .right_from(state.ids.sct_show_radio, 10.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .graphics_for(state.ids.sct_show_radio)
         .color(TEXT_COLOR)
@@ -1082,7 +1082,7 @@ impl Widget for Interface<'_> {
             )
             .down_from(state.ids.sct_show_radio, 8.0)
             .right_from(state.ids.sct_show_radio, 10.0)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.sct_dmg_accum_duration_text, ui);
@@ -1094,7 +1094,7 @@ impl Widget for Interface<'_> {
                 self.imgs.slider_indicator,
                 self.imgs.slider,
             )
-            .w_h(104.0, 22.0)
+            .w_h(104.0, if cfg!(target_os = "android") { 40.0 } else { 22.0 })
             .down_from(state.ids.sct_dmg_accum_duration_text, 8.0)
             .track_breadth(12.0)
             .slider_length(10.0)
@@ -1106,7 +1106,7 @@ impl Widget for Interface<'_> {
 
             Text::new(&format!("{:.2}", sct_dmg_accum_duration,))
                 .right_from(state.ids.sct_dmg_accum_duration_slider, 8.0)
-                .font_size(self.fonts.cyri.scale(14))
+                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                 .graphics_for(state.ids.sct_dmg_accum_duration_slider)
                 .font_id(self.fonts.cyri.conrod_id)
                 .color(TEXT_COLOR)
@@ -1118,7 +1118,7 @@ impl Widget for Interface<'_> {
                 self.imgs.checkbox,
                 self.imgs.checkbox_checked,
             )
-            .w_h(18.0, 18.0)
+            .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
             .down_from(state.ids.sct_dmg_accum_duration_slider, 8.0)
             .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
             .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -1135,7 +1135,7 @@ impl Widget for Interface<'_> {
                     .get_msg("hud-settings-incoming_damage"),
             )
             .right_from(state.ids.sct_show_inc_dmg_radio, 10.0)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .font_id(self.fonts.cyri.conrod_id)
             .graphics_for(state.ids.sct_show_inc_dmg_radio)
             .color(TEXT_COLOR)
@@ -1148,7 +1148,7 @@ impl Widget for Interface<'_> {
                 )
                 .down_from(state.ids.sct_show_inc_dmg_radio, 8.0)
                 .right_from(state.ids.sct_show_inc_dmg_radio, 10.0)
-                .font_size(self.fonts.cyri.scale(14))
+                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                 .font_id(self.fonts.cyri.conrod_id)
                 .color(TEXT_COLOR)
                 .set(state.ids.sct_inc_dmg_accum_duration_text, ui);
@@ -1160,7 +1160,7 @@ impl Widget for Interface<'_> {
                     self.imgs.slider_indicator,
                     self.imgs.slider,
                 )
-                .w_h(104.0, 22.0)
+                .w_h(104.0, if cfg!(target_os = "android") { 40.0 } else { 22.0 })
                 .down_from(state.ids.sct_inc_dmg_accum_duration_text, 8.0)
                 .track_breadth(12.0)
                 .slider_length(10.0)
@@ -1172,7 +1172,7 @@ impl Widget for Interface<'_> {
 
                 Text::new(&format!("{:.2}", sct_inc_dmg_accum_duration,))
                     .right_from(state.ids.sct_inc_dmg_accum_duration_slider, 8.0)
-                    .font_size(self.fonts.cyri.scale(14))
+                    .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                     .graphics_for(state.ids.sct_inc_dmg_accum_duration_slider)
                     .font_id(self.fonts.cyri.conrod_id)
                     .color(TEXT_COLOR)
@@ -1185,7 +1185,7 @@ impl Widget for Interface<'_> {
                 self.imgs.checkbox,
                 self.imgs.checkbox_checked,
             )
-            .w_h(18.0, 18.0)
+            .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
             .down_from(
                 if self.global_state.settings.interface.sct_inc_dmg {
                     state.ids.sct_inc_dmg_accum_duration_slider
@@ -1207,7 +1207,7 @@ impl Widget for Interface<'_> {
             }
             Text::new(&self.localized_strings.get_msg("hud-settings-round_damage"))
                 .right_from(state.ids.sct_round_dmg_radio, 10.0)
-                .font_size(self.fonts.cyri.scale(14))
+                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                 .font_id(self.fonts.cyri.conrod_id)
                 .graphics_for(state.ids.sct_round_dmg_radio)
                 .color(TEXT_COLOR)
@@ -1238,7 +1238,7 @@ impl Widget for Interface<'_> {
             self.imgs.checkbox_checked,
         )
         .down_from(state.ids.speech_bubble_text, 10.0)
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
         .set(state.ids.speech_bubble_self_button, ui);
@@ -1263,7 +1263,7 @@ impl Widget for Interface<'_> {
             self.imgs.checkbox_checked,
         )
         .down_from(state.ids.speech_bubble_self_button, 10.0)
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
         .set(state.ids.speech_bubble_dark_mode_button, ui);
@@ -1287,7 +1287,7 @@ impl Widget for Interface<'_> {
             self.imgs.checkbox_checked,
         )
         .down_from(state.ids.speech_bubble_dark_mode_button, 10.0)
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
         .set(state.ids.speech_bubble_icon_button, ui);
@@ -1343,7 +1343,7 @@ impl Widget for Interface<'_> {
         }
         Text::new(&self.localized_strings.get_msg("hud-settings-none"))
             .right_from(state.ids.show_bar_numbers_none_button, 10.0)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .font_id(self.fonts.cyri.conrod_id)
             .graphics_for(state.ids.show_bar_numbers_none_button)
             .color(TEXT_COLOR)
@@ -1374,7 +1374,7 @@ impl Widget for Interface<'_> {
         }
         Text::new(&self.localized_strings.get_msg("hud-settings-values"))
             .right_from(state.ids.show_bar_numbers_values_button, 10.0)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .font_id(self.fonts.cyri.conrod_id)
             .graphics_for(state.ids.show_bar_numbers_values_button)
             .color(TEXT_COLOR)
@@ -1405,7 +1405,7 @@ impl Widget for Interface<'_> {
         }
         Text::new(&self.localized_strings.get_msg("hud-settings-percentages"))
             .right_from(state.ids.show_bar_numbers_percentage_button, 10.0)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .font_id(self.fonts.cyri.conrod_id)
             .graphics_for(state.ids.show_bar_numbers_percentage_button)
             .color(TEXT_COLOR)
@@ -1417,7 +1417,7 @@ impl Widget for Interface<'_> {
             self.imgs.checkbox,
             self.imgs.checkbox_checked,
         )
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .down_from(state.ids.show_bar_numbers_percentage_button, 20.0)
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -1433,7 +1433,7 @@ impl Widget for Interface<'_> {
                 .get_msg("hud-settings-always_show_bars"),
         )
         .right_from(state.ids.always_show_bars_button, 10.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .graphics_for(state.ids.always_show_bars_button)
         .color(TEXT_COLOR)
@@ -1445,7 +1445,7 @@ impl Widget for Interface<'_> {
             self.imgs.checkbox,
             self.imgs.checkbox_checked,
         )
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .down_from(state.ids.always_show_bars_button, 20.0)
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -1461,7 +1461,7 @@ impl Widget for Interface<'_> {
                 .get_msg("hud-settings-enable_poise_bar"),
         )
         .right_from(state.ids.enable_poise_bar_button, 10.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .graphics_for(state.ids.enable_poise_bar_button)
         .color(TEXT_COLOR)
@@ -1473,7 +1473,7 @@ impl Widget for Interface<'_> {
             self.imgs.checkbox,
             self.imgs.checkbox_checked,
         )
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .down_from(state.ids.enable_poise_bar_button, 20.0)
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -1489,7 +1489,7 @@ impl Widget for Interface<'_> {
                 .get_msg("hud-settings-use_health_prefixes"),
         )
         .right_from(state.ids.use_health_prefixes_button, 10.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .graphics_for(state.ids.use_health_prefixes_button)
         .color(TEXT_COLOR)
@@ -1513,7 +1513,7 @@ impl Widget for Interface<'_> {
             self.imgs.checkbox,
             self.imgs.checkbox_checked,
         )
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .down_from(state.ids.experience_numbers_title, 8.0)
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -1531,7 +1531,7 @@ impl Widget for Interface<'_> {
                 .get_msg("hud-settings-accumulate_experience"),
         )
         .right_from(state.ids.accum_experience_button, 10.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .graphics_for(state.ids.accum_experience_button)
         .color(TEXT_COLOR)
@@ -1549,7 +1549,7 @@ impl Widget for Interface<'_> {
         let minimap_scale = self.global_state.settings.interface.minimap_scale;
         Text::new(&self.localized_strings.get_msg("hud-settings-minimap_scale"))
             .down_from(state.ids.minimap_title, 8.0)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.minimap_scale_text, ui);
@@ -1561,7 +1561,7 @@ impl Widget for Interface<'_> {
             self.imgs.slider_indicator,
             self.imgs.slider,
         )
-        .w_h(208.0, 22.0)
+        .w_h(208.0, if cfg!(target_os = "android") { 40.0 } else { 22.0 })
         .right_from(state.ids.minimap_scale_text, 10.0)
         .track_breadth(12.0)
         .slider_length(10.0)
@@ -1573,7 +1573,7 @@ impl Widget for Interface<'_> {
 
         Text::new(&format!("{:.2}", minimap_scale))
             .right_from(state.ids.minimap_scale_slider, 8.0)
-            .font_size(self.fonts.cyri.scale(14))
+            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .graphics_for(state.ids.minimap_scale_slider)
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
@@ -1589,7 +1589,7 @@ impl Widget for Interface<'_> {
             self.imgs.checkbox_checked,
         )
         .down_from(state.ids.minimap_scale_text, 10.0)
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
         .set(state.ids.minimap_colored_player_marker_button, ui);
@@ -1614,7 +1614,7 @@ impl Widget for Interface<'_> {
                 .get_msg("hud-settings-colored_player_marker"),
         )
         .right_from(state.ids.minimap_colored_player_marker_button, 10.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.minimap_colored_player_marker_text, ui);
@@ -1638,7 +1638,7 @@ impl Widget for Interface<'_> {
                     .localized_strings
                     .get_msg("hud-settings-reset_interface"),
             )
-            .label_font_size(self.fonts.cyri.scale(14))
+            .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .label_color(TEXT_COLOR)
             .label_font_id(self.fonts.cyri.conrod_id)
             .label_y(Relative::Scalar(2.0))

@@ -55,7 +55,7 @@ pub struct GraphicsSettings {
 
 impl Default for GraphicsSettings {
     fn default() -> Self {
-        Self {
+        let settings = Self {
             terrain_view_distance: 10,
             entity_view_distance: client::MAX_SELECTABLE_VIEW_DISTANCE,
             lod_distance: 200,
@@ -74,7 +74,10 @@ impl Default for GraphicsSettings {
             window: WindowSettings::default(),
             fullscreen: FullScreenSettings::default(),
             lod_detail: 250,
-        }
+        };
+        #[cfg(target_os = "android")]
+        let settings = settings.into_low();
+        settings
     }
 }
 
@@ -99,6 +102,13 @@ impl GraphicsSettings {
                 rain_occlusion: ShadowMapMode { resolution: 0.25 },
                 bloom: BloomMode::Off,
                 point_glow: 0.0,
+                present_mode: if cfg!(target_os = "android") {
+                    // Mailbox preferred; renderer falls back to
+                    // Fifo when unsupported.
+                    PresentMode::Mailbox
+                } else {
+                    self.render_mode.present_mode
+                },
                 upscale_mode: UpscaleMode { factor: 0.35 },
                 ..self.render_mode
             },
@@ -126,7 +136,18 @@ impl GraphicsSettings {
                 rain_occlusion: ShadowMapMode { resolution: 0.25 },
                 bloom: BloomMode::Off,
                 point_glow: 0.2,
-                upscale_mode: UpscaleMode { factor: 0.65 },
+                present_mode: if cfg!(target_os = "android") {
+                    // Mailbox preferred; renderer falls back to
+                    // Fifo when unsupported.
+                    PresentMode::Mailbox
+                } else {
+                    self.render_mode.present_mode
+                },
+                upscale_mode: UpscaleMode {
+                    // Android default 0.75 (James, android5);
+                    // desktop low preset stays 0.65.
+                    factor: if cfg!(target_os = "android") { 0.75 } else { 0.65 },
+                },
                 ..self.render_mode
             },
             ..self
@@ -156,6 +177,13 @@ impl GraphicsSettings {
                     uniform_blur: false,
                 }),
                 point_glow: 0.2,
+                present_mode: if cfg!(target_os = "android") {
+                    // Mailbox preferred; renderer falls back to
+                    // Fifo when unsupported.
+                    PresentMode::Mailbox
+                } else {
+                    self.render_mode.present_mode
+                },
                 upscale_mode: UpscaleMode { factor: 0.85 },
                 ..self.render_mode
             },
@@ -186,6 +214,13 @@ impl GraphicsSettings {
                     uniform_blur: true,
                 }),
                 point_glow: 0.2,
+                present_mode: if cfg!(target_os = "android") {
+                    // Mailbox preferred; renderer falls back to
+                    // Fifo when unsupported.
+                    PresentMode::Mailbox
+                } else {
+                    self.render_mode.present_mode
+                },
                 upscale_mode: UpscaleMode { factor: 1.0 },
                 ..self.render_mode
             },
@@ -216,6 +251,13 @@ impl GraphicsSettings {
                     uniform_blur: true,
                 }),
                 point_glow: 0.2,
+                present_mode: if cfg!(target_os = "android") {
+                    // Mailbox preferred; renderer falls back to
+                    // Fifo when unsupported.
+                    PresentMode::Mailbox
+                } else {
+                    self.render_mode.present_mode
+                },
                 upscale_mode: UpscaleMode { factor: 1.25 },
                 ..self.render_mode
             },

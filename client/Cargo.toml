@@ -87,3 +87,15 @@ required-features = ["bin_bot"]
 [[bin]]
 name = "swarm"
 required-features = ["bin_bot", "tick_network"]
+
+# Android auth TLS: authc's native-roots loader finds no certs on
+# Android; client builds its own connector from the system CA
+# store (see init.rs). Versions match authc's lockfile entries.
+[target.'cfg(target_os = "android")'.dependencies]
+hyper-rustls = { version = "0.27", default-features = false, features = [
+    "http1",
+    "ring",
+] }
+hyper-util = "0.1"
+http-body-util = "0.1"
+bytes = "1"

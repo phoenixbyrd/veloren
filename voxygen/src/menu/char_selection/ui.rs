@@ -621,8 +621,8 @@ impl Controls {
                                                 Button::new(
                                                     edit_button,
                                                     Space::new(
-                                                        Length::Units(16),
-                                                        Length::Units(16),
+                                                        Length::Units(if cfg!(target_os = "android") { 44 } else { 16 }),
+                                                        Length::Units(if cfg!(target_os = "android") { 44 } else { 16 }),
                                                     ),
                                                 )
                                                 .style(
@@ -636,8 +636,8 @@ impl Controls {
                                                 Button::new(
                                                     delete_button,
                                                     Space::new(
-                                                        Length::Units(16),
-                                                        Length::Units(16),
+                                                        Length::Units(if cfg!(target_os = "android") { 44 } else { 16 }),
+                                                        Length::Units(if cfg!(target_os = "android") { 44 } else { 16 }),
                                                     ),
                                                 )
                                                 .style(

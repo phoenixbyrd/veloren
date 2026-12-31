@@ -107,6 +107,14 @@ impl Hint {
                 .unwrap_or_else(|| icon_utils::UNBOUND_KEY.to_string()),
         };
         let key = &format!("tutorial-{self:?}");
+        // Android: long-press is the right-click equivalent in the
+        // bag (see run.rs check_menu_long_press).
+        #[cfg(target_os = "android")]
+        if matches!(self, Self::UseItem) {
+            return Cow::Borrowed(
+                "You can consume or use an item by long-pressing it.",
+            );
+        }
         match self {
             Self::Move => i18n.get_msg_ctx(key, &i18n::fluent_args! {
                 "w" => get_key(GameInput::MoveForward),
@@ -615,7 +623,7 @@ impl Widget for Tutorial<'_> {
                 .w_h(800.0, 350.0)
                 .set(state.ids.old_frame, ui);
             Scrollbar::y_axis(state.ids.old_frame)
-                .thickness(5.0)
+                .thickness(if cfg!(target_os = "android") { 14.0 } else { 5.0 })
                 .auto_hide(true)
                 .rgba(1.0, 1.0, 1.0, 0.2)
                 .set(state.ids.old_scrollbar, ui);
@@ -675,9 +683,9 @@ impl Widget for Tutorial<'_> {
                     5.0,
                 )
             })
-            .title_font_size(self.fonts.cyri.scale(15))
+            .title_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 18 } else { 15 }))
             .parent(ui.window)
-            .desc_font_size(self.fonts.cyri.scale(12))
+            .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
             .font_id(self.fonts.cyri.conrod_id)
             .desc_text_color(TEXT_COLOR);
 
@@ -692,7 +700,7 @@ impl Widget for Tutorial<'_> {
 
             if Button::image(self.imgs.disable_bell_btn)
                 .mid_right_with_margin_on(state.ids.bg, MARGIN)
-                .w_h(20.0, 20.0)
+                .w_h(if cfg!(target_os = "android") { 44.0 } else { 20.0 }, if cfg!(target_os = "android") { 44.0 } else { 20.0 })
                 .image_color_with_feedback(Color::Rgba(1.0, 1.0, 1.0, 0.5 * anim_alpha))
                 .with_tooltip(
                     self.tooltip_manager,
@@ -917,11 +925,11 @@ impl Widget for DynamicTutorial<'_> {
         for (i, text) in action_txt.iter().enumerate() {
             let mut shadow_txt = RichText::new(text, self.imgs)
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(14))
+                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                 .color(BLACK);
             let mut main_txt = RichText::new(text, self.imgs)
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(14))
+                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                 .color(TEXT_COLOR);
 
             if i == 0 {

@@ -143,7 +143,7 @@ impl ShadowFigurePipeline {
             },
             fragment: None,
             multiview: None,
-            cache: None,
+            cache: crate::render::pipeline_cache(),
         });
 
         Self {
@@ -214,7 +214,7 @@ impl ShadowPipeline {
             },
             fragment: None,
             multiview: None,
-            cache: None,
+            cache: crate::render::pipeline_cache(),
         });
 
         Self {
@@ -287,7 +287,7 @@ impl PointShadowPipeline {
             },
             fragment: None,
             multiview: None,
-            cache: None,
+            cache: crate::render::pipeline_cache(),
         });
 
         Self {
@@ -358,7 +358,7 @@ impl ShadowDebugPipeline {
             },
             fragment: None,
             multiview: None,
-            cache: None,
+            cache: crate::render::pipeline_cache(),
         });
 
         Self {

@@ -7,8 +7,15 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
 pub const MAX_CHAT_TABS: usize = 5;
+#[cfg(not(target_os = "android"))]
 pub const DEFAULT_CHAT_BOX_WIDTH: f64 = 470.0;
+#[cfg(not(target_os = "android"))]
 pub const DEFAULT_CHAT_BOX_HEIGHT: f64 = 150.0;
+// Mobile preset: smaller chat footprint in the 720-unit-tall UI space.
+#[cfg(target_os = "android")]
+pub const DEFAULT_CHAT_BOX_WIDTH: f64 = 380.0;
+#[cfg(target_os = "android")]
+pub const DEFAULT_CHAT_BOX_HEIGHT: f64 = 110.0;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ChatFilter {

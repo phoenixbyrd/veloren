@@ -485,6 +485,12 @@ impl Widget for Overhead<'_> {
                         .interaction_options
                         .iter()
                         .map(|(input, action)| {
+                            // Android: name the touch button, not
+                            // the desktop key.
+                            #[cfg(target_os = "android")]
+                            if let Some(label) = crate::touch::button_label(*input) {
+                                return (label.to_string(), action.to_string());
+                            }
                             match self.global_state.settings.controls.get_binding(*input) {
                                 Some(binding) => (binding.display_string(), action.to_string()),
                                 None => (icon_utils::UNBOUND_KEY.to_string(), action.to_string()),

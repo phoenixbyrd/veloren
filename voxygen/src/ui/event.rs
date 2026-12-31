@@ -167,6 +167,21 @@ fn conrod_convert_event(
                 event::ElementState::Released => Input::Release(key),
             }
         },
+        // Soft-keyboard (Android IME) committed text. Without this arm
+        // Ime events fell into the `_ => return None` below and typed
+        // text never reached conrod text fields (chat etc.) on any
+        // platform that delivers text via IME instead of key events.
+        WindowEvent::Ime(event::Ime::Commit(text)) => {
+            if text == "\n" || text == "\r" {
+                Input::Press(input::Button::Keyboard(input::keyboard::Key::Return))
+            } else {
+                let text: String = text.chars().filter(|c| !c.is_control()).collect();
+                if text.is_empty() {
+                    return None;
+                }
+                Input::Text(text)
+            }
+        },
         WindowEvent::Touch(event::Touch {
             phase,
             location,

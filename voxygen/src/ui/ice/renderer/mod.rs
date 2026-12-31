@@ -113,6 +113,13 @@ pub struct IcedRenderer {
     start: usize,
     // Draw commands for the next render
     draw_commands: Vec<DrawCommand>,
+    /// Set by the text_input widget's draw when its state is focused.
+    /// Reset by `IcedUi::maintain` before each frame's update/draw and
+    /// read back after, giving the Android soft-keyboard sync a real
+    /// per-frame focus signal for every iced text field (character
+    /// name, login/server, world name/seed) without each owner having
+    /// to expose its widget state.
+    pub text_input_focused: bool,
 }
 impl IcedRenderer {
     pub fn new(
@@ -142,6 +149,7 @@ impl IcedRenderer {
             win_dims: scaled_resolution,
             window_scissor: default_scissor(physical_resolution),
             start: 0,
+            text_input_focused: false,
         })
     }
 

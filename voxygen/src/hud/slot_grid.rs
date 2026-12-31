@@ -382,7 +382,9 @@ impl<'a> Widget for SlotGrid<'a> {
             selected_content_scale: 1.067,
             amount_font: self.fonts.cyri.conrod_id,
             amount_margins: Vec2::new(-4.0, 0.0),
-            amount_font_size: self.fonts.cyri.scale(12),
+            amount_font_size: self.fonts.cyri.scale(
+                if cfg!(target_os = "android") { 16 } else { 12 },
+            ),
             amount_text_color: TEXT_COLOR,
             content_source: self.inventory,
             image_source: self.item_imgs,
@@ -500,7 +502,9 @@ impl<'a> Widget for SlotGrid<'a> {
                             30.0 + x as f64 * self.slot_size,
                         )
                         .font_id(self.fonts.cyri.conrod_id)
-                        .font_size(self.fonts.cyri.scale(14))
+                        .font_size(self.fonts.cyri.scale(
+                            if cfg!(target_os = "android") { 18 } else { 14 },
+                        ))
                         .color(color::WHITE)
                         .set(state.ids.inv_slot_names[i], ui);
 
@@ -515,7 +519,9 @@ impl<'a> Widget for SlotGrid<'a> {
                             current_width - 40.0_f64 * self.slot_size,
                         )
                         .font_id(self.fonts.cyri.conrod_id)
-                        .font_size(self.fonts.cyri.scale(14))
+                        .font_size(self.fonts.cyri.scale(
+                            if cfg!(target_os = "android") { 18 } else { 14 },
+                        ))
                         .color(color::WHITE)
                         .set(state.ids.inv_slot_amounts[i], ui);
                 }
@@ -527,7 +533,12 @@ impl<'a> Widget for SlotGrid<'a> {
             if selected == Some(inv_slot.into()) {
                 state.update(|s| {
                     s.active_context_slot = selected;
-                    let menu_width = 130.0;
+                    // Android: finger-sized menu (see draw site).
+                    let menu_width = if cfg!(target_os = "android") {
+                        220.0
+                    } else {
+                        130.0
+                    };
                     let offset = if x < self.columns / 2 {
                         self.slot_size // Place to the right
                     } else {
@@ -558,8 +569,29 @@ impl<'a> Widget for SlotGrid<'a> {
 
             let actions = [context_use, context_drop, context_cancel];
             // TODO: instead of storing [x,y] coordinates, consider storing the widget id
-            let [x, y] = state.context_menu_pos;
-            let total_h = (actions.len() as f64 * 25.0) + ((actions.len() as f64 + 1.0) * 2.0);
+            let [mut x, mut y] = state.context_menu_pos;
+            // Android (android5): finger-sized rows. UI units are
+            // 720 tall mapped to 1440px on James's phone, so 88u =
+            // 176px = ~50dp at density 3.5 (44dp at 4.0); width
+            // 220u = 440px. Desktop keeps 25u rows / 130u width.
+            let (menu_w, row_h, spacing) = if cfg!(target_os = "android") {
+                (220.0, 88.0, 4.0)
+            } else {
+                (130.0, 25.0, 2.0)
+            };
+            let total_h =
+                (actions.len() as f64 * row_h) + ((actions.len() as f64 + 1.0) * spacing);
+            #[cfg(target_os = "android")]
+            if let Some(grid_rect) = ui.rect_of(id) {
+                // Clamp fully on-screen (flip is handled by the
+                // left/right placement at selection time; this
+                // catches bottom-row slots and edge columns).
+                let (gl, _gr, _gb, gt) = grid_rect.l_r_b_t();
+                let abs_left = (gl + x).clamp(-ui.win_w / 2.0 + 8.0, ui.win_w / 2.0 - menu_w - 8.0);
+                x = abs_left - gl;
+                let abs_top = (gt - y).clamp(-ui.win_h / 2.0 + total_h + 8.0, ui.win_h / 2.0 - 8.0);
+                y = gt - abs_top;
+            }
 
             let event = ContextMenu::new(
                 self.global_state,
@@ -569,7 +601,7 @@ impl<'a> Widget for SlotGrid<'a> {
                 self.menu_events,
             )
             .top_left_with_margins_on(id, y, x)
-            .w_h(130.0, total_h)
+            .w_h(menu_w, total_h)
             .set(state.ids.context_menu, ui);
 
             if let Some(index) = event {
@@ -655,9 +687,31 @@ impl<'a, T: AsRef<str>> Widget for ContextMenu<'a, T> {
         } = args;
         let mut clicked_index = None;
 
-        let item_h = 25.0;
-        let spacing = 2.0;
+        // Must match the sizing at the SlotGrid draw site.
+        let (item_h, spacing) = if cfg!(target_os = "android") {
+            (88.0, 4.0)
+        } else {
+            (25.0, 2.0)
+        };
         let actions_len = self.actions.len();
+
+        // Android: tap outside the menu cancels (last action).
+        // The click that opened the menu targeted the slot, which
+        // is outside this rect, but it was consumed in an earlier
+        // frame than the menu's first update, so it cannot
+        // self-cancel.
+        #[cfg(target_os = "android")]
+        if ui
+            .global_input()
+            .current
+            .mouse
+            .buttons
+            .left()
+            .is_down()
+            && !rect.is_over(ui.global_input().current.mouse.xy)
+        {
+            return Some(actions_len - 1);
+        }
 
         // MENU INPUTS: navigate up and down the list
         // Up: go up an item (wrap?)
@@ -718,7 +772,9 @@ impl<'a, T: AsRef<str>> Widget for ContextMenu<'a, T> {
                     },
                 )
                 .label(label.as_ref())
-                .label_font_size(self.fonts.cyri.scale(12))
+                .label_font_size(self.fonts.cyri.scale(
+                    if cfg!(target_os = "android") { 22 } else { 12 },
+                ))
                 .label_font_id(self.fonts.cyri.conrod_id)
                 .label_color(
                     if active_btn && self.global_state.window.last_input_type_menu() {

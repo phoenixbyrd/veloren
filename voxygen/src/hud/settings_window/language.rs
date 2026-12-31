@@ -84,7 +84,7 @@ impl Widget for Language<'_> {
             .parent(state.ids.window)
             .set(state.ids.window_r, ui);
         Scrollbar::y_axis(state.ids.window)
-            .thickness(5.0)
+            .thickness(if cfg!(target_os = "android") { 14.0 } else { 5.0 })
             .rgba(0.33, 0.33, 0.33, 1.0)
             .set(state.ids.window_scrollbar, ui);
 
@@ -94,7 +94,7 @@ impl Widget for Language<'_> {
             self.imgs.checkbox,
             self.imgs.checkbox_checked,
         )
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .top_left_with_margin_on(state.ids.window, 20.0)
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -110,7 +110,7 @@ impl Widget for Language<'_> {
                 .get_msg("hud-settings-language_send_to_server"),
         )
         .right_from(state.ids.send_to_server_checkbox, 10.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .graphics_for(state.ids.send_to_server_checkbox)
         .color(TEXT_COLOR)
@@ -122,7 +122,7 @@ impl Widget for Language<'_> {
             self.imgs.checkbox,
             self.imgs.checkbox_checked,
         )
-        .w_h(18.0, 18.0)
+        .w_h(if cfg!(target_os = "android") { 36.0 } else { 18.0 }, if cfg!(target_os = "android") { 36.0 } else { 18.0 })
         .down_from(state.ids.send_to_server_checkbox, 10.0)
         .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
         .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
@@ -138,7 +138,7 @@ impl Widget for Language<'_> {
                 .get_msg("hud-settings-english_fallback"),
         )
         .right_from(state.ids.english_fallback_button, 10.0)
-        .font_size(self.fonts.cyri.scale(14))
+        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
         .font_id(self.fonts.cyri.conrod_id)
         .graphics_for(state.ids.english_fallback_button)
         .color(TEXT_COLOR)

@@ -334,7 +334,7 @@ impl SpritePipeline {
                 compilation_options: Default::default(),
             }),
             multiview: None,
-            cache: None,
+            cache: crate::render::pipeline_cache(),
         };
 
         let pipeline = device.create_render_pipeline(&descriptor);

@@ -52,6 +52,8 @@ pub const DRAWER_ITEMS: &[(GameInput, &str)] = &[
     (GameInput::Controls, "Controls"),
     (GameInput::Sit, "Sit"),
     (GameInput::Crawl, "Crawl"),
+    (GameInput::Sneak, "Sneak"),
+    (GameInput::Glide, "Glide"),
     (GameInput::Dance, "Dance"),
     (GameInput::Greet, "Greet"),
     (GameInput::ToggleLantern, "Lantern"),
@@ -257,9 +259,9 @@ impl TouchControls {
                 utility: false,
             });
         }
-        // Four high-frequency actions stay in a compact thumb cluster.
-        // Interact, trade, block, wield, movement modifiers and system
-        // actions live in the paged secondary panel instead.
+        // Five high-frequency actions stay in a compact thumb cluster.
+        // Trade, block, wield, movement modifiers and system actions
+        // live in the paged secondary panel instead.
         let big = 32.0 * dp;
         let small = 26.0 * dp;
         for (input, label, dx, dy, radius) in [
@@ -267,6 +269,7 @@ impl TouchControls {
             (GameInput::Jump, "Jump", 116.0, 48.0, small),
             (GameInput::Secondary, "Skill", 48.0, 116.0, small),
             (GameInput::Roll, "Dodge", 116.0, 116.0, small),
+            (GameInput::Interact, "Interact", 116.0, 184.0, small),
         ] {
             push!(
                 TouchAction::Input(input),

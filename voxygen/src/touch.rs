@@ -34,6 +34,8 @@ pub enum TouchAction {
     Tutorial,
     /// Toggle the secondary-controls drawer.
     Drawer,
+    /// Advance to the next page in the secondary-controls drawer.
+    DrawerNext,
 }
 
 /// Action-bar contents: every remaining GameInput that is
@@ -134,8 +136,10 @@ pub struct TouchControls {
     /// (freefly boost; in normal play the input is only read by the
     /// freefly camera and the auto-zoom-lock check).
     boost: bool,
-    /// Action bar open (Bar button toggles; closed on death).
+    /// Secondary action panel open (closed on death).
     pub drawer_open: bool,
+    /// Current secondary-action page (0..4).
+    pub drawer_page: u8,
     /// Two-finger camera pinch distance (main view, map closed).
     pinch_dist: Option<f32>,
 }
@@ -161,6 +165,7 @@ impl TouchControls {
         tutorial: bool,
         dead: bool,
         drawer: bool,
+        drawer_page: u8,
     ) -> Vec<TouchControl> {
         let dp = dp.max(1.0);
         let (w, h) = (size.x, size.y);
@@ -189,7 +194,7 @@ impl TouchControls {
             (TouchAction::Input(GameInput::Chat), "Chat"),
             (TouchAction::Input(GameInput::Map), "Map"),
             (TouchAction::Input(GameInput::Inventory), "Bag"),
-            (TouchAction::Drawer, "Bar"),
+            (TouchAction::Drawer, if drawer { "Close" } else { "More" }),
         ]
         .into_iter()
         .enumerate()
@@ -205,23 +210,28 @@ impl TouchControls {
                 true,
             );
         }
-        // Secondary drawer: 6-column grid of wide labelled buttons
-        // under the utility bar. Covers the joystick area while
-        // open; primary cluster stays clear and usable.
+        // Compact secondary panel: 11 actions per page plus a
+        // dedicated next-page cell. This replaces the old 42-button
+        // micro-grid and keeps the gameplay area visible.
         if drawer {
-            // Zeetures-style action bar: 12-column strip along the
-            // top under the utility row, clear of minimap (right),
-            // primary cluster, joystick and hotbar.
-            let gap = 4.0 * dp;
-            // Fit left of the minimap and above the action
-            // cluster at any density.
-            let bw = (60.0 * dp).min((w - 372.0 - left - 16.0 * dp) / 12.0 - gap);
-            let cluster_top = bottom - 148.0 * dp; // arc cluster footprint
-            let bh = (36.0 * dp).min((cluster_top - top - 58.0 * dp) / 4.0 - gap);
+            const PAGE_SIZE: usize = 11;
+            let page = (drawer_page as usize) % 4;
+            let page_start = page * PAGE_SIZE;
+            let gap = 6.0 * dp;
+            let bw = ((right - left - 16.0 * dp - gap * 3.0) / 4.0)
+                .max(44.0 * dp)
+                .min(72.0 * dp);
+            let bh = 34.0 * dp;
             let x0 = left + 8.0 * dp;
             let y0 = top + 56.0 * dp;
-            for (i, (input, label)) in DRAWER_ITEMS.iter().enumerate() {
-                let (col, row) = (i % 12, i / 12);
+            for (i, (input, label)) in DRAWER_ITEMS
+                .iter()
+                .skip(page_start)
+                .take(PAGE_SIZE)
+                .enumerate()
+            {
+                let col = i % 4;
+                let row = i / 4;
                 controls.push(TouchControl {
                     action: TouchAction::Input(*input),
                     label,
@@ -234,41 +244,29 @@ impl TouchControls {
                     utility: false,
                 });
             }
+            let page_labels = ["Next 1/4", "Next 2/4", "Next 3/4", "Next 4/4"];
+            controls.push(TouchControl {
+                action: TouchAction::DrawerNext,
+                label: page_labels[page],
+                center: Vec2::new(
+                    x0 + bw / 2.0 + 3.0 * (bw + gap),
+                    y0 + bh / 2.0 + 2.0 * (bh + gap),
+                ),
+                radius: bh / 2.0,
+                half: Vec2::new(bw / 2.0, bh / 2.0),
+                utility: false,
+            });
         }
-        // Sneak above and Glide right of the joystick ghost
-        // (ghost centre 54dp from left/bottom, radius 38dp):
-        // movement-adjacent controls under the left thumb.
-        push!(
-            TouchAction::Input(GameInput::Sneak),
-            "Sneak",
-            Vec2::new(left + 54.0 * dp, bottom - 122.0 * dp),
-            22.0 * dp,
-            false,
-        );
-        push!(
-            TouchAction::Input(GameInput::Glide),
-            "Glide",
-            Vec2::new(left + 122.0 * dp, bottom - 54.0 * dp),
-            22.0 * dp,
-            false,
-        );
-        // Bottom-right ergonomic arc: Attack (56dp) at thumb rest
-        // in the corner, Jump/Use one step left/up, Roll on the
-        // diagonal, Block/Interact outer row/column, Trade/Wield
-        // outer diagonal. Centre offsets from the corner in dp;
-        // nearest-neighbour spacing >=54dp for fat-finger misses.
-        // Footprint 140x140dp vs the old 3x3 grid's ~196x196dp.
-        let big = 28.0 * dp;
-        let small = 24.0 * dp;
+        // Four high-frequency actions stay in a compact thumb cluster.
+        // Interact, trade, block, wield, movement modifiers and system
+        // actions live in the paged secondary panel instead.
+        let big = 32.0 * dp;
+        let small = 26.0 * dp;
         for (input, label, dx, dy, radius) in [
-            (GameInput::Primary, "Attack", 42.0, 42.0, big),
-            (GameInput::Jump, "Jump", 104.0, 42.0, small),
-            (GameInput::Secondary, "Use", 42.0, 104.0, small),
-            (GameInput::Roll, "Roll", 100.0, 100.0, small),
-            (GameInput::Block, "Block", 158.0, 42.0, small),
-            (GameInput::Interact, "Interact", 42.0, 158.0, small),
-            (GameInput::Trade, "Trade", 154.0, 100.0, small),
-            (GameInput::ToggleWield, "Wield", 100.0, 154.0, small),
+            (GameInput::Primary, "Attack", 48.0, 48.0, big),
+            (GameInput::Jump, "Jump", 116.0, 48.0, small),
+            (GameInput::Secondary, "Skill", 48.0, 116.0, small),
+            (GameInput::Roll, "Dodge", 116.0, 116.0, small),
         ] {
             push!(
                 TouchAction::Input(input),
@@ -383,7 +381,15 @@ impl TouchControls {
             return events;
         }
         // Buttons first (utility, then action cluster, then Tutorial).
-        for control in Self::layout(size, dp, inset, tutorial, dead, self.drawer_open) {
+        for control in Self::layout(
+            size,
+            dp,
+            inset,
+            tutorial,
+            dead,
+            self.drawer_open,
+            self.drawer_page,
+        ) {
             let d = pos - control.center;
             if d.x.abs() <= control.half.x * 1.05 && d.y.abs() <= control.half.y * 1.05 {
                 // While dead Respawn is the ONLY working control
@@ -445,7 +451,9 @@ impl TouchControls {
                             current: pos,
                         });
                         self.drawer_open = !self.drawer_open;
-                        if !self.drawer_open {
+                        if self.drawer_open {
+                            self.drawer_page = 0;
+                        } else {
                             // Release any drawer input still held.
                             let held: Vec<GameInput> = self
                                 .pressed
@@ -460,6 +468,14 @@ impl TouchControls {
                                 self.emit_button(input, false, &mut events);
                             }
                         }
+                    },
+                    TouchAction::DrawerNext => {
+                        self.pointers.insert(id, Pointer {
+                            role: TouchRole::Tutorial,
+                            origin: pos,
+                            current: pos,
+                        });
+                        self.drawer_page = (self.drawer_page + 1) % 4;
                     },
                 }
                 return events;

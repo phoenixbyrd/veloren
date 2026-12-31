@@ -152,14 +152,13 @@ impl TouchControls {
     /// Layout for a physical surface size. `dp` is the density scale
     /// factor, `inset` the safe-area inset in physical px.
     ///
-    /// Lean layout + Zeetures-style action bar, reworked
-    /// android5 (James: "more usable and less crowded"):
-    /// 44dp utility row top-left, ergonomic arc cluster anchored
-    /// bottom-right (Attack 56dp at thumb rest, seven 48dp
-    /// buttons fanned up-left), Sneak/Glide flanking the smaller
-    /// joystick ghost bottom-left, invisible hotbar tap targets,
-    /// 42-item action bar behind Bar. Nothing near screen centre;
-    /// measured zero overlap at 3120x1440, dp 3.0/3.5/4.0.
+    /// Compact Android landscape layout:
+    /// a small utility row at top-left, floating movement joystick
+    /// bottom-left, five high-frequency actions bottom-right, and
+    /// a paged 4-column secondary panel opened with More. The panel
+    /// presents 11 full-size actions per page rather than squeezing
+    /// every action into one tiny grid. Hotbar hit targets remain
+    /// invisible overlays on the existing skill bar.
     pub fn layout(
         size: Vec2<f32>,
         dp: f32,
@@ -648,4 +647,102 @@ impl TouchControls {
     /// its owner even if the routing mode changes mid-gesture
     /// (e.g. chat opens/closes under it).
     pub fn owns(&self, id: u64) -> bool { self.pointers.contains_key(&id) }
+}
+
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+
+    fn layout(drawer: bool, page: u8) -> Vec<TouchControl> {
+        TouchControls::layout(
+            Vec2::new(2400.0, 1080.0),
+            3.0,
+            [0.0; 4],
+            false,
+            false,
+            drawer,
+            page,
+        )
+    }
+
+    #[test]
+    fn primary_controls_are_limited_to_five() {
+        let controls = layout(false, 0);
+        let primary = [
+            GameInput::Primary,
+            GameInput::Jump,
+            GameInput::Secondary,
+            GameInput::Roll,
+            GameInput::Interact,
+        ];
+        for input in primary {
+            assert!(controls.iter().any(|control| {
+                control.action == TouchAction::Input(input)
+            }));
+        }
+        assert_eq!(
+            controls
+                .iter()
+                .filter(|control| {
+                    matches!(
+                        control.action,
+                        TouchAction::Input(
+                            GameInput::Primary
+                                | GameInput::Jump
+                                | GameInput::Secondary
+                                | GameInput::Roll
+                                | GameInput::Interact
+                        )
+                    )
+                })
+                .count(),
+            5
+        );
+    }
+
+    #[test]
+    fn secondary_actions_are_paged_and_stay_inside_the_screen() {
+        let mut displayed = 0;
+        for page in 0..4 {
+            let controls = layout(true, page);
+            let page_items: Vec<_> = controls
+                .iter()
+                .filter(|control| {
+                    DRAWER_ITEMS.iter().any(|(input, _)| {
+                        control.action == TouchAction::Input(*input)
+                    })
+                })
+                .collect();
+            assert_eq!(page_items.len(), 11);
+            assert_eq!(
+                controls
+                    .iter()
+                    .filter(|control| control.action == TouchAction::DrawerNext)
+                    .count(),
+                1
+            );
+            for control in page_items {
+                assert!(control.center.x - control.half.x >= 0.0);
+                assert!(control.center.y - control.half.y >= 0.0);
+                assert!(control.center.x + control.half.x <= 2400.0);
+                assert!(control.center.y + control.half.y <= 1080.0);
+            }
+            displayed += page_items.len();
+        }
+        assert_eq!(displayed, DRAWER_ITEMS.len());
+    }
+
+    #[test]
+    fn compact_layout_keeps_the_middle_of_the_world_clear() {
+        let controls = layout(false, 0);
+        assert!(controls
+            .iter()
+            .filter(|control| !control.label.is_empty())
+            .all(|control| {
+                let x = control.center.x / 2400.0;
+                let y = control.center.y / 1080.0;
+                !(0.40..=0.60).contains(&x) || !(0.20..=0.80).contains(&y)
+            }));
+    }
 }

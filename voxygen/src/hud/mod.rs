@@ -4869,6 +4869,7 @@ impl Hud {
                     global_state.window.touch_tutorial,
                     global_state.window.touch_dead,
                     global_state.window.touch.drawer_open,
+                    global_state.window.touch.drawer_page,
                 );
                 self.ids
                     .touch_controls
@@ -4907,7 +4908,8 @@ impl Hud {
                     }
                     let input = match control.action {
                         crate::touch::TouchAction::Input(input) => Some(input),
-                        crate::touch::TouchAction::Drawer => None,
+                        crate::touch::TouchAction::Drawer
+                        | crate::touch::TouchAction::DrawerNext => None,
                         crate::touch::TouchAction::Tutorial => unreachable!(),
                     };
                     let pressed = input.is_some_and(|input| {

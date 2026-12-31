@@ -538,6 +538,7 @@ impl Window {
             self.touch_tutorial,
             self.touch_dead,
             self.touch.drawer_open,
+            self.touch.drawer_page,
         )
         .iter()
         .any(|control| {

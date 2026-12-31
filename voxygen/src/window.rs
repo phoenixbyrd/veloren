@@ -485,12 +485,21 @@ impl Window {
     /// Android lifecycle: a new native window exists. Recreate the wgpu
     /// surface against it and force a resize refresh for the UI.
     pub fn on_resumed(&mut self) {
-        self.suspended = false;
         self.focused = true;
-        self.renderer.set_suspended(false);
-        self.renderer.recreate_surface(Arc::clone(&self.window));
-        self.resized = true;
-        self.needs_refresh_resize = true;
+        if self.renderer.recreate_surface(Arc::clone(&self.window)) {
+            self.suspended = false;
+            self.renderer.set_suspended(false);
+            self.resized = true;
+            self.needs_refresh_resize = true;
+        } else {
+            // Keep the renderer paused after a failed/unsupported
+            // surface recreation. The next Android Resumed event can
+            // retry; never render against the destroyed old surface.
+            self.suspended = true;
+            self.focused = false;
+            self.renderer.set_suspended(true);
+            warn!("Android surface recreation failed; rendering remains suspended");
+        }
     }
 
     /// Feed one Android touch event into the native touch controls

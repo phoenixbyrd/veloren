@@ -19,9 +19,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
-      ANDROID_HOME: ${{ env.ANDROID_HOME }}
-      ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
-      ANDROID_NDK_ROOT: ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
       CARGO_WORKSPACE_DIR: ${{ github.workspace }}
       CARGO_INCREMENTAL: "0"
       CARGO_BUILD_JOBS: "2"
@@ -63,6 +60,8 @@ jobs:
       - name: Install Android SDK platform, build tools, and NDK
         run: |
           sdkmanager "platforms;android-34" "build-tools;35.0.0" "ndk;28.2.13676358"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
           yes | sdkmanager --licenses >/dev/null || true
           test -f "$ANDROID_HOME/platforms/android-34/android.jar"
           test -x "$ANDROID_HOME/build-tools/35.0.0/aapt2"
@@ -98,15 +97,13 @@ jobs:
 
       - name: Package and verify full-asset APK
         env:
-          BUILD_TOOLS: ${{ env.ANDROID_HOME }}/build-tools/35.0.0
-          ANDROID_JAR: ${{ env.ANDROID_HOME }}/platforms/android-34/android.jar
           VELOREN_KEYSTORE_PASSWORD: ${{ secrets.VELOREN_ANDROID_KEYSTORE_PASSWORD }}
           VELOREN_KEY_PASSWORD: ${{ secrets.VELOREN_ANDROID_KEY_PASSWORD }}
         run: |
           mkdir -p artifacts
           OUTPUT_APK="$GITHUB_WORKSPACE/artifacts/veloren-android-arm64.apk" \
-            BUILD_TOOLS="$BUILD_TOOLS" \
-            ANDROID_JAR="$ANDROID_JAR" \
+            BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0" \
+            ANDROID_JAR="$ANDROID_HOME/platforms/android-34/android.jar" \
             ANDROID_NDK_ROOT="$ANDROID_NDK_ROOT" \
             ./android/build-apk.sh
 

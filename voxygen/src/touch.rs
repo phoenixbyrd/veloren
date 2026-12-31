@@ -722,13 +722,13 @@ mod layout_tests {
                     .count(),
                 1
             );
-            for control in page_items {
+            displayed += page_items.len();
+            for control in page_items.iter() {
                 assert!(control.center.x - control.half.x >= 0.0);
                 assert!(control.center.y - control.half.y >= 0.0);
                 assert!(control.center.x + control.half.x <= 2400.0);
                 assert!(control.center.y + control.half.y <= 1080.0);
             }
-            displayed += page_items.len();
         }
         assert_eq!(displayed, DRAWER_ITEMS.len());
     }

@@ -751,39 +751,44 @@ impl Renderer {
     /// Recreate the wgpu surface against the current native window
     /// after Android resume, then reconfigure the swapchain at the
     /// window's current size.
-    pub fn recreate_surface(&mut self, window: Arc<winit::window::Window>) {
+    pub fn recreate_surface(&mut self, window: Arc<winit::window::Window>) -> bool {
         let dims = window.inner_size();
+        if dims.width == 0 || dims.height == 0 {
+            warn!(?dims, "Cannot recreate Android surface with a zero-sized window");
+            return false;
+        }
         match self.instance.create_surface(window) {
             Ok(surface) => {
                 self.surface = surface;
-                if dims.width > 0 && dims.height > 0 {
-                    self.surface_config.width = dims.width;
-                    self.surface_config.height = dims.height;
-                    self.resolution = Vec2::new(dims.width, dims.height);
-                }
-                // The recreated surface is a new native window; its
-                // capabilities are not guaranteed identical to the
-                // original surface's, so re-select every
-                // caps-validated field before configuring. Format is
-                // kept: pipelines are built against it, and on the
-                // same display it does not change across resume.
+                self.surface_config.width = dims.width;
+                self.surface_config.height = dims.height;
+                self.resolution = Vec2::new(dims.width, dims.height);
+
+                // The recreated surface is a new native window; validate
+                // every capability before configuring the swapchain.
+                // A changed format requires rebuilding render pipelines;
+                // do not configure a surface with a format the new
+                // native window does not support.
                 let caps = self.surface.get_capabilities(&self.adapter);
+                if !caps.formats.contains(&self.surface_config.format) {
+                    error!(
+                        "Recreated surface does not support pipeline format {:?} (supported {:?}); \
+                         keeping rendering suspended rather than configuring an invalid swapchain",
+                        self.surface_config.format, caps.formats,
+                    );
+                    return false;
+                }
                 self.surface_config.alpha_mode = select_alpha_mode(&caps.alpha_modes);
                 self.surface_config.present_mode =
                     select_present_mode(self.surface_config.present_mode, &caps.present_modes);
                 self.surface_config.usage = surface_usage(caps.usages);
-                if !caps.formats.contains(&self.surface_config.format) {
-                    warn!(
-                        "Recreated surface does not list format {:?} (supported {:?}); \
-                         keeping it, pipelines are built against it",
-                        self.surface_config.format, caps.formats,
-                    );
-                }
                 self.surface.configure(&self.device, &self.surface_config);
                 info!("Recreated wgpu surface after resume ({}x{})", dims.width, dims.height);
+                true
             },
             Err(e) => {
                 error!(?e, "Failed to recreate wgpu surface after resume");
+                false
             },
         }
     }

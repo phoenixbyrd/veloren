@@ -88,13 +88,18 @@ jobs:
       # Optional: configure these three repository secrets to keep a stable
       # APK signing identity across CI builds. Without them, build-apk.sh
       # creates a temporary CI-only signing key for the downloadable artifact.
-      - name: Restore stable Android signing key
-        if: ${{ secrets.VELOREN_ANDROID_KEYSTORE_BASE64 != '' && secrets.VELOREN_ANDROID_KEYSTORE_PASSWORD != '' }}
+      - name: Restore stable Android signing key when configured
         env:
           KEYSTORE_BASE64: ${{ secrets.VELOREN_ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.VELOREN_ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/veloren.keystore
-          test -s android/veloren.keystore
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/veloren.keystore
+            test -s android/veloren.keystore
+            echo "Stable Android signing key restored."
+          else
+            echo "No stable signing key configured; build-apk.sh will create a temporary CI key."
+          fi
 
       - name: Package and verify full-asset APK
         env:

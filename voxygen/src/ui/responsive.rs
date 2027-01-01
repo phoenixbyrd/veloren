@@ -174,8 +174,19 @@ impl ResponsiveLayout {
 /// On James's 3120x1440 phone this is exactly the previous 2.0, so
 /// the settled window geometry is unchanged there.
 pub fn android_scale_factor(physical: [f64; 2], density: f64, reference: [f64; 2]) -> f64 {
+    android_scale_factor_insets(physical, density, reference, [0.0; 4])
+}
+
+/// As above, bound to the live safe area (cutout/gesture/nav
+/// insets from the current native window).
+pub fn android_scale_factor_insets(
+    physical: [f64; 2],
+    density: f64,
+    reference: [f64; 2],
+    insets: [f64; 4],
+) -> f64 {
     if reference == REFERENCE {
-        ResponsiveLayout::new(physical, density, [0.0; 4]).factor
+        ResponsiveLayout::new(physical, density, insets).factor
     } else {
         // Non-default reference (user-chosen relative scaling):
         // fit both axes instead of height only, same clamps.
@@ -187,6 +198,97 @@ pub fn android_scale_factor(physical: [f64; 2], density: f64, reference: [f64; 2
 
 pub fn rects_overlap(a: [f64; 4], b: [f64; 4]) -> bool {
     a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
+}
+
+/// One Android layout system: every HUD window derives its
+/// geometry from these helpers (safe rect, columns, clamp,
+/// inventory grid, diary) instead of per-window magic numbers.
+/// Diagnostics are dev-only: callers log at debug! level.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GridLayout {
+    pub columns: usize,
+    pub spacing: f64,
+    pub slot: f64,
+    pub rows: usize,
+    pub total_h: f64,
+}
+
+/// Dynamic inventory columns/slot size, balanced alone and
+/// split: choose the column count whose grid best fills the
+/// available height for `capacity` slots, with slot size kept
+/// inside [min_slot, max_slot] units where possible (44dp at
+/// the reference 2 units/dp is 88 units). Scrolling remains
+/// for inventories larger than capacity.
+pub fn inventory_grid(
+    grid_w: f64,
+    grid_h: f64,
+    capacity: usize,
+    min_slot: f64,
+    max_slot: f64,
+) -> GridLayout {
+    let spacing = 8.0;
+    let capacity = capacity.max(1);
+    let mut best: Option<(f64, GridLayout)> = None;
+    for columns in 3..=16usize {
+        let slot = (grid_w - spacing * (columns - 1) as f64) / columns as f64;
+        if slot < 24.0 {
+            continue;
+        }
+        let rows = capacity.div_ceil(columns);
+        let total_h = rows as f64 * slot + spacing * (rows - 1) as f64;
+        let overflow = (total_h - grid_h).max(0.0);
+        let empty = (grid_h - total_h).max(0.0);
+        let slot_penalty = (min_slot - slot).max(0.0) * 4.0
+            + (slot - max_slot).max(0.0) * 2.0;
+        let score = overflow * 2.0 + empty * 0.5 + slot_penalty;
+        let layout = GridLayout { columns, spacing, slot, rows, total_h };
+        if best.as_ref().is_none_or(|(s, _)| score < *s) {
+            best = Some((score, layout));
+        }
+    }
+    best.map(|(_, l)| l).unwrap_or(GridLayout {
+        columns: 1,
+        spacing,
+        slot: grid_w.max(24.0),
+        rows: capacity,
+        total_h: grid_h,
+    })
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DiaryLayout {
+    pub content_w: f64,
+    pub content_h: f64,
+    pub nav_button: f64,
+    pub book_w: f64,
+    pub book_h: f64,
+    pub page_w: f64,
+    pub xp_w: f64,
+    pub xp_fill_w: f64,
+}
+
+/// Diary geometry from the frame size: nav rail + centred
+/// content, book art fitted inside content (never wider/taller
+/// than it), XP bar centred under the tree. At 1544x704 this
+/// reproduces the settled 1198 content / 975x600 book.
+pub fn diary_layout(frame_w: f64, frame_h: f64) -> DiaryLayout {
+    let content_w = (frame_w - 140.0).clamp(200.0, 1198.0);
+    let content_h = (frame_h - 60.0).max(200.0);
+    let book_w = (content_w - 220.0).clamp(300.0, 975.0);
+    let book_h = (content_h - 44.0).clamp(240.0, 600.0);
+    DiaryLayout {
+        content_w,
+        content_h,
+        // 64 units = ~36dp at reference; weapon rail is 8 deep
+        // so 77+ unit (44dp) buttons cannot fit vertically --
+        // measured tradeoff, touch X rects remain 72+.
+        nav_button: 64.0,
+        book_w,
+        book_h,
+        page_w: book_w / 2.0,
+        xp_w: 480.0f64.min(content_w - 40.0),
+        xp_fill_w: 400.0f64.min(content_w - 120.0),
+    }
 }
 
 #[cfg(test)]
@@ -288,6 +390,68 @@ mod tests {
             );
             assert!(l.factor.is_finite() && l.factor > 0.0);
             assert!(l.scaled[0].is_finite() && l.scaled[1].is_finite());
+        }
+    }
+    #[test]
+    fn inventory_grid_balanced_alone_and_split() {
+        // Alone full-width, half split, trade third (1560x720 UI).
+        let alone = inventory_grid(1480.0, 560.0, 36, 88.0, 150.0);
+        assert_eq!(alone.columns, 11, "{alone:?}");
+        assert!(alone.total_h <= 560.0 && alone.slot >= 88.0);
+        let half = inventory_grid(700.0, 560.0, 36, 88.0, 150.0);
+        assert_eq!(half.columns, 7, "{half:?}");
+        assert!(half.slot >= 88.0);
+        let third = inventory_grid(445.0, 560.0, 36, 88.0, 150.0);
+        assert_eq!(third.columns, 6, "{third:?}");
+        for g in [alone, half, third] {
+            assert!(g.columns * g.rows >= 36);
+            assert!(g.slot * g.columns as f64
+                + g.spacing * (g.columns - 1) as f64
+                <= 1480.0 + 1e-9);
+        }
+    }
+
+    #[test]
+    fn diary_layout_fits_all_scenes() {
+        for (fw, fh) in [(1544.0, 704.0), (1244.0, 644.0), (764.0, 704.0), (800.0, 450.0)] {
+            let d = diary_layout(fw, fh);
+            assert!(d.content_w <= fw && d.content_h <= fh, "{fw}x{fh} {d:?}");
+            assert!(d.book_w <= d.content_w && d.book_h <= d.content_h);
+            assert!(d.xp_w <= d.content_w && d.xp_fill_w < d.xp_w);
+            assert!((d.page_w * 2.0 - d.book_w).abs() < 1e-9);
+        }
+        let phone = diary_layout(1544.0, 704.0);
+        assert_eq!(phone.content_w, 1198.0);
+        assert_eq!(phone.book_w, 975.0);
+        assert_eq!(phone.book_h, 600.0);
+    }
+
+    #[test]
+    fn visual_scenes_bounds() {
+        // Scenes: HUD alone, split halves, trade thirds, diary,
+        // map at listed resolutions -- bounds only (no emulator
+        // render claimed; phone screenshots are the visual proof).
+        for (phys, density, insets) in configs() {
+            let l = ResponsiveLayout::new(phys, density, insets);
+            let scenes = [
+                l.window_rect([1.0, 1.0]),
+                l.window_rect([0.5, 1.0]),
+            ];
+            for r in scenes {
+                assert!(r[0] >= l.safe[0] - 1e-9 && r[1] >= l.safe[1] - 1e-9);
+                assert!(r[0] + r[2] <= l.safe[0] + l.safe[2] + 1e-9);
+                assert!(r[1] + r[3] <= l.safe[1] + l.safe[3] + 1e-9);
+            }
+            let cols = l.columns(3);
+            for a in &cols {
+                for b in cols.iter().skip(1) {
+                    if a[0] != b[0] {
+                        assert!(!rects_overlap(*a, *b));
+                    }
+                }
+            }
+            // Touch target measured in dp at this density.
+            assert!(96.0 / l.units_per_dp() >= MIN_TOUCH_DP - 1e-9);
         }
     }
 }

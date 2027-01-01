@@ -421,6 +421,14 @@ impl Window {
 
         let keypress_map = HashMap::new();
 
+        #[cfg(target_os = "android")]
+        let gilrs = {
+            // Touch is the active input; controller absence is
+            // non-fatal and must never block startup.
+            warn!("Controller input is unsupported on this platform; touch input active (non-fatal).");
+            None
+        };
+        #[cfg(not(target_os = "android"))]
         let gilrs = match Gilrs::new() {
             Ok(gilrs) => Some(gilrs),
             Err(gilrs::Error::NotImplemented(_dummy)) => {
@@ -456,7 +464,7 @@ impl Window {
             channel::Receiver<String>,
         ) = channel::unbounded::<String>();
 
-        let scale_factor = window.scale_factor();
+        let scale_factor = window.scale_factor().clamp(0.75, 4.5);
 
         // NOTE (Android): do not call `set_ime_allowed(true)` here.
         // winit's Android backend maps it straight to
@@ -545,6 +553,18 @@ impl Window {
     /// surface against it and force a resize refresh for the UI.
     pub fn on_resumed(&mut self) {
         self.focused = true;
+        #[cfg(target_os = "android")]
+        crate::android::apply_immersive_fullscreen();
+        #[cfg(target_os = "android")]
+        {
+            let size = self.window.inner_size();
+            warn!(
+                "Android resumed: live surface {}x{} insets {:?}",
+                size.width,
+                size.height,
+                crate::android::safe_insets()
+            );
+        }
         if self.renderer.recreate_surface(Arc::clone(&self.window)) {
             self.suspended = false;
             self.renderer.set_suspended(false);
@@ -670,7 +690,13 @@ impl Window {
             // have happened since, making the value outdated, so we must query directly
             // from the window to prevent errors
             let physical = self.window.inner_size();
-            let scale_factor = self.window.scale_factor();
+            if physical.width == 0 || physical.height == 0 {
+                // Surface teardown mid-rotation/resume: keep the
+                // last live layout, never resize to zero.
+                warn!("ignoring zero-size surface resize (teardown)");
+                return self.events.drain(..).collect();
+            }
+            let scale_factor = self.window.scale_factor().clamp(0.75, 4.5);
             let is_maximized = self.window.is_maximized();
 
             self.renderer
@@ -1007,8 +1033,13 @@ impl Window {
                 self.resized = true;
             },
             WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
-                // TODO: is window resized event emitted? or do we need to handle that here?
+                let scale_factor = if scale_factor.is_finite() {
+                    scale_factor.clamp(0.75, 4.5)
+                } else {
+                    1.0
+                };
                 self.scale_factor = scale_factor;
+                self.resized = true; // rebind layout to live surface
                 self.events.push(Event::ScaleFactorChanged(scale_factor));
             },
             WindowEvent::Moved(winit::dpi::PhysicalPosition { x, y }) => {

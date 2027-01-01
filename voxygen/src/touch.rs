@@ -29,7 +29,13 @@
 //!                            or drag ends it; drag looks. Sword
 //!                            activates ONLY from the Sword button:
 //!                            look drags never attack/draw.
-//!   pinch right           -> camera zoom
+//!   pinch anywhere        -> camera zoom (android29, James:
+//!                            exactly like Zeetures, whole
+//!                            screen, not one side; two
+//!                            non-button fingers, smooth
+//!                            finger-distance ratio, first/
+//!                            last touches inert, joystick
+//!                            cancels cleanly)
 //!   tap chat feed         -> open chat window
 //!   swipe across hotbar   -> prev/next slot
 //!   long-press hotbar     -> use slot
@@ -212,6 +218,14 @@ pub struct TouchControl {
     pub utility: bool,
 }
 
+#[derive(Clone, Copy, Debug)]
+struct PinchCandidate {
+    ids: (u64, u64),
+    pos0: (Vec2<f32>, Vec2<f32>),
+    dist0: f32,
+    mid0: Vec2<f32>,
+}
+
 pub struct TouchControls {
     pointers: HashMap<u64, Pointer>,
     pub joystick: Option<(Vec2<f32>, Vec2<f32>, f32)>,
@@ -223,6 +237,15 @@ pub struct TouchControls {
     pub drawer_open: bool,
     pub drawer_page: u8,
     pinch_dist: Option<f32>,
+    /// Active whole-screen pinch pair (android29).
+    pinch_ids: Option<(u64, u64)>,
+    /// Two non-button fingers down, not yet a pinch: baseline
+    /// positions/distance/midpoint when the second landed.
+    /// Becomes a pinch when both fingers move and the distance
+    /// change dominates midpoint movement (spread/pinch, not
+    /// twin-stick joystick + look drag, where the midpoint
+    /// travels with the look finger).
+    pinch_candidate: Option<PinchCandidate>,
     /// Riding/sitting: tap anywhere deactivates (unmount/
     /// stand), republished by the session each tick.
     pub prompt_deactivate: bool,
@@ -276,6 +299,8 @@ impl Default for TouchControls {
             drawer_open: false,
             drawer_page: 0,
             pinch_dist: None,
+            pinch_ids: None,
+            pinch_candidate: None,
             prompt_deactivate: false,
             prompt_targets: Vec::new(),
             pending_jump: None,
@@ -527,6 +552,73 @@ impl TouchControls {
             Some(Instant::now() + std::time::Duration::from_millis(150));
     }
 
+    /// Record a pinch candidate when exactly two non-button
+    /// fingers (joystick/look, anywhere on screen) are down.
+    fn note_pinch_candidate(&mut self) {
+        if self.pinch_ids.is_some() {
+            return;
+        }
+        let fingers: Vec<(u64, Vec2<f32>)> = self
+            .pointers
+            .iter()
+            .filter(|(_, p)| matches!(p.role, TouchRole::Joystick | TouchRole::Look))
+            .map(|(id, p)| (*id, p.current))
+            .collect();
+        if fingers.len() == 2 {
+            let (a, b) = (fingers[0], fingers[1]);
+            self.pinch_candidate = Some(PinchCandidate {
+                ids: (a.0, b.0),
+                pos0: (a.1, b.1),
+                dist0: (a.1 - b.1).magnitude(),
+                mid0: (a.1 + b.1) / 2.0,
+            });
+        }
+    }
+
+    /// Activate whole-screen pinch: cancel joystick/look/tap
+    /// cleanly, both touches inert, zoom by the full ratio
+    /// from the candidate baseline (Zeetures smooth ratio).
+    fn activate_pinch(
+        &mut self,
+        cand: PinchCandidate,
+        dist: f32,
+        events: &mut Vec<Event>,
+    ) {
+        self.pinch_candidate = None;
+        self.pinch_ids = Some(cand.ids);
+        self.pinch_dist = Some(dist);
+        self.pending_jump = None;
+        self.second_tap_down = None;
+        if self.joystick.take().is_some() {
+            events.push(Event::AnalogGameInput(AnalogGameInput::MovementX(0.0)));
+            events.push(Event::AnalogGameInput(AnalogGameInput::MovementY(0.0)));
+        }
+        if self.boost {
+            self.boost = false;
+            events.push(Event::InputUpdate(GameInput::SpectateSpeedBoost, false));
+        }
+        for id in [cand.ids.0, cand.ids.1] {
+            if let Some(p) = self.pointers.get_mut(&id) {
+                p.fired = true;
+                if let Some(input) = p.held_input.take() {
+                    self.pressed.retain(|i| *i != input);
+                    events.push(Event::InputUpdate(input, false));
+                }
+            }
+        }
+        tracing::info!(
+            target: "touch_gesture",
+            "camera pinch start whole-screen dist0={:.0} dist={dist:.0}",
+            cand.dist0
+        );
+        if cand.dist0 > 1.0 && dist > 1.0 {
+            let ratio = dist / cand.dist0;
+            if (ratio - 1.0).abs() > 0.0005 {
+                events.push(Event::Zoom(100.0 * (1.0 / ratio - 1.0)));
+            }
+        }
+    }
+
     pub fn started(
         &mut self,
         id: u64,
@@ -539,6 +631,11 @@ impl TouchControls {
     ) -> Vec<Event> {
         let mut events = Vec::new();
         if self.pointers.contains_key(&id) {
+            return events;
+        }
+        if self.pinch_ids.is_some() {
+            // Third finger during a pinch is inert.
+            self.insert(id, TouchRole::Tutorial, pos, size, dp);
             return events;
         }
         for control in Self::layout(
@@ -627,9 +724,11 @@ impl TouchControls {
                 p.joy_base = base;
             }
             self.joystick = Some((base, base, Self::joystick_radius(dp)));
+            self.note_pinch_candidate();
             return events;
         }
         self.insert(id, TouchRole::Look, pos, size, dp);
+        self.note_pinch_candidate();
         // Second tap starting while a jump is pending holds
         // the jump until release decides roll vs cancel.
         if self.pending_jump.is_some() && self.second_tap_down.is_none() {
@@ -684,6 +783,7 @@ impl TouchControls {
             None => return events,
         };
         if !fired
+            && self.pinch_ids.is_none()
             && origin.x < 28.0 * dp
             && pos.x - origin.x > 64.0 * dp
             && (pos.y - origin.y).abs() < 48.0 * dp
@@ -701,18 +801,70 @@ impl TouchControls {
             }
             return events;
         }
-        let look_positions: Vec<Vec2<f32>> = self
-            .pointers
-            .values()
-            .filter(|p| p.role == TouchRole::Look)
-            .map(|p| p.current)
-            .collect();
+        let delta = {
+            let Some(pointer) = self.pointers.get_mut(&id) else {
+                return events;
+            };
+            let delta = pos - pointer.current;
+            pointer.current = pos;
+            pointer.max_dist = pointer.max_dist.max((pos - pointer.origin).magnitude());
+            delta
+        };
+        // Whole-screen pinch (android29, Zeetures-style): an
+        // active pinch pair owns both fingers wherever they
+        // are; zoom follows the finger-distance ratio exactly.
+        if let Some((a, b)) = self.pinch_ids
+            && (id == a || id == b)
+        {
+            let (pa, pb) = match (self.pointers.get(&a), self.pointers.get(&b)) {
+                (Some(pa), Some(pb)) => (pa.current, pb.current),
+                _ => return events,
+            };
+            let dist = (pa - pb).magnitude();
+            if let Some(prev) = self.pinch_dist
+                && prev > 1.0
+                && dist > 1.0
+            {
+                let ratio = dist / prev;
+                if (ratio - 1.0).abs() > 0.0005 {
+                    tracing::info!(target: "touch_gesture", "camera pinch scale ratio={ratio:.4} dist={dist:.0}");
+                    events.push(Event::Zoom(100.0 * (1.0 / ratio - 1.0)));
+                }
+            }
+            self.pinch_dist = Some(dist);
+            return events;
+        }
+        // Pinch candidate: two non-button fingers anywhere.
+        // Look+Look pinches immediately (android25 behaviour);
+        // with a joystick finger, both fingers must move and
+        // the distance change must dominate midpoint travel,
+        // so twin-stick move+look never becomes a pinch.
+        if let Some(cand) = self.pinch_candidate
+            && (id == cand.ids.0 || id == cand.ids.1)
+        {
+            let pair = (
+                self.pointers.get(&cand.ids.0).map(|p| (p.role, p.current)),
+                self.pointers.get(&cand.ids.1).map(|p| (p.role, p.current)),
+            );
+            if let (Some((role_a, pa)), Some((role_b, pb))) = pair {
+                let dist = (pa - pb).magnitude();
+                let has_joystick = role_a == TouchRole::Joystick
+                    || role_b == TouchRole::Joystick;
+                let d_dist = (dist - cand.dist0).abs();
+                let d_mid = ((pa + pb) / 2.0 - cand.mid0).magnitude();
+                let both_moved = (pa - cand.pos0.0).magnitude() > 10.0 * dp
+                    && (pb - cand.pos0.1).magnitude() > 10.0 * dp;
+                if !has_joystick
+                    || (both_moved && d_dist > 24.0 * dp && d_dist > 2.0 * d_mid)
+                {
+                    self.activate_pinch(cand, dist, &mut events);
+                    return events;
+                }
+            }
+        }
         let Some(pointer) = self.pointers.get_mut(&id) else {
             return events;
         };
-        let delta = pos - pointer.current;
-        pointer.current = pos;
-        pointer.max_dist = pointer.max_dist.max((pos - pointer.origin).magnitude());
         match pointer.role {
             TouchRole::Joystick => {
                 let radius = Self::joystick_radius(dp);
@@ -745,42 +897,7 @@ impl TouchControls {
                 }
             },
             TouchRole::Look => {
-                let look = look_positions;
-                if look.len() >= 2 {
-                    // Android25 (James): pinch like Zeetures —
-                    // smooth continuous zoom following the
-                    // finger-distance RATIO exactly, no steps.
-                    // Scene zoom: change ~= delta * distance *
-                    // 0.01, so delta = 100*(1/ratio - 1) makes
-                    // camera distance scale by 1/ratio (spread
-                    // = zoom in, pinch together = zoom out).
-                    // First/last pinch touches inert: both
-                    // pointers fired (no tap/jump/roll/look),
-                    // pending jump cancelled.
-                    let dist = (look[0] - look[1]).magnitude();
-                    if self.pinch_dist.is_none() {
-                        tracing::info!(target: "touch_gesture", "camera pinch start dist={dist:.0}");
-                        self.pending_jump = None;
-                        self.second_tap_down = None;
-                    }
-                    if let Some(prev) = self.pinch_dist
-                        && prev > 1.0
-                        && dist > 1.0
-                    {
-                        let ratio = dist / prev;
-                        if (ratio - 1.0).abs() > 0.0005 {
-                            tracing::info!(target: "touch_gesture", "camera pinch scale ratio={ratio:.4} dist={dist:.0}");
-                            events.push(Event::Zoom(100.0 * (1.0 / ratio - 1.0)));
-                        }
-                    }
-                    self.pinch_dist = Some(dist);
-                    for p in self.pointers.values_mut() {
-                        if p.role == TouchRole::Look {
-                            p.fired = true; // pinch is not a tap
-                        }
-                    }
-                } else {
-                    self.pinch_dist = None;
+                {
                     // Swipe-up jump removed (android17): single
                     // tap jumps; swipe is look only.
                     // Hold still = Block held until release
@@ -860,6 +977,26 @@ impl TouchControls {
 
     pub fn ended(&mut self, id: u64) -> Vec<Event> {
         let mut events = Vec::new();
+        if let Some(cand) = self.pinch_candidate
+            && (id == cand.ids.0 || id == cand.ids.1)
+        {
+            self.pinch_candidate = None;
+        }
+        if let Some((a, b)) = self.pinch_ids
+            && (id == a || id == b)
+        {
+            // Pinch ends, zoom stays. The remaining finger is
+            // inert (Zeetures last touch): it cannot tap, jump,
+            // roll, look, or resume the joystick mid-gesture.
+            self.pinch_ids = None;
+            self.pinch_dist = None;
+            tracing::info!(target: "touch_gesture", "camera pinch end (zoom stays)");
+            let other = if id == a { b } else { a };
+            if let Some(p) = self.pointers.get_mut(&other) {
+                p.role = TouchRole::Tutorial;
+                p.fired = true;
+            }
+        }
         if let Some(pointer) = self.pointers.remove(&id) {
             match pointer.role {
                 TouchRole::Joystick => {
@@ -969,9 +1106,6 @@ impl TouchControls {
                     }
                 },
                 TouchRole::Look => {
-                    if self.pinch_dist.take().is_some() {
-                        tracing::info!(target: "touch_gesture", "camera pinch end (zoom stays)");
-                    }
                     let is_second = self.second_tap_down == Some(id);
                     if is_second {
                         self.second_tap_down = None;
@@ -1298,6 +1432,8 @@ impl TouchControls {
         self.joystick = None;
         self.pressed.clear();
         self.pinch_dist = None;
+        self.pinch_ids = None;
+        self.pinch_candidate = None;
         self.drawer_open = false;
         self.primary_until = None;
         self.sheath_at = None;
@@ -1406,6 +1542,67 @@ mod layout_tests {
                 );
             }
         }
+    }
+
+    fn pinch_controls() -> TouchControls { TouchControls::new() }
+    fn start(c: &mut TouchControls, id: u64, x: f32, y: f32) {
+        c.started(id, Vec2::new(x, y), Vec2::new(3120.0, 1440.0), 3.5, [0.0; 4], false, false);
+    }
+    fn has_zoom(events: &[Event]) -> bool {
+        events.iter().any(|e| matches!(e, Event::Zoom(_)))
+    }
+
+    #[test]
+    fn pinch_whole_screen_left_and_right() {
+        // Left finger (joystick) + right finger, both spread.
+        let mut c = pinch_controls();
+        start(&mut c, 1, 600.0, 720.0);
+        start(&mut c, 2, 2400.0, 720.0);
+        let mut zoomed = false;
+        for i in 1..=6 {
+            let d = i as f32 * 40.0;
+            zoomed |= has_zoom(&c.moved(1, Vec2::new(600.0 - d, 720.0), 3.5, 100.0));
+            zoomed |= has_zoom(&c.moved(2, Vec2::new(2400.0 + d, 720.0), 3.5, 100.0));
+        }
+        assert!(zoomed, "left+right pinch must zoom");
+        assert!(c.joystick.is_none(), "joystick cancels cleanly");
+        // Remaining finger inert: no tap/jump on release.
+        c.ended(1);
+        let ev = c.ended(2);
+        assert!(!ev.iter().any(|e| matches!(e, Event::TouchTapPreferred(_))));
+    }
+
+    #[test]
+    fn pinch_both_fingers_left_side() {
+        let mut c = pinch_controls();
+        start(&mut c, 1, 500.0, 600.0);
+        start(&mut c, 2, 900.0, 600.0);
+        let mut zoomed = false;
+        for i in 1..=6 {
+            let d = i as f32 * 40.0;
+            zoomed |= has_zoom(&c.moved(1, Vec2::new(500.0 - d, 600.0), 3.5, 100.0));
+            zoomed |= has_zoom(&c.moved(2, Vec2::new(900.0 + d, 600.0), 3.5, 100.0));
+        }
+        assert!(zoomed, "both-left pinch must zoom");
+    }
+
+    #[test]
+    fn twin_stick_look_drag_is_not_pinch() {
+        // Joystick held, look finger drags: look, never zoom.
+        let mut c = pinch_controls();
+        start(&mut c, 1, 600.0, 720.0);
+        c.moved(1, Vec2::new(600.0, 600.0), 3.5, 100.0);
+        start(&mut c, 2, 2400.0, 720.0);
+        let mut zoomed = false;
+        let mut panned = false;
+        for i in 1..=8 {
+            let ev = c.moved(2, Vec2::new(2400.0 - i as f32 * 40.0, 720.0), 3.5, 100.0);
+            zoomed |= has_zoom(&ev);
+            panned |= ev.iter().any(|e| matches!(e, Event::CursorPan(_)));
+        }
+        assert!(!zoomed, "look drag must not pinch");
+        assert!(panned, "look drag must pan");
+        assert!(c.joystick.is_some(), "joystick keeps moving");
     }
 
     #[test]

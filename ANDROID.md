@@ -3382,3 +3382,38 @@ copied (not hardlinked), SHA verified after packaging.
 - Layout tests: 360x800, 393x873, 412x915, 640x360, 800x360, 1280x720, 1920x1080 plus phone densities/insets, rotation/resize, invalid-input normalization — 5/5 pass. Android release compile 10m10s, 5 pre-existing warnings. Desktop audit only (James: don't build desktop).
 - Verification (exact APK): zipalign OK; apksigner v3 true, cert `2fc59574…2208` matching android27 (tree keystore mismatch caught and repackaged with the correct keystore); aapt2 code 28/minSdk 29/target 34/arm64-v8a; resources.arsc/both .so/assets Stored; 10 entries, no dex; exports present; 413 undefined symbols. Full assets intact, no streaming/removal.
 - Phone checks: windows bright/native/no overlap, social centred, X closes, pinch smooth, Settings > Interface Android UI sliders work and persist, left-handed mirrors, die -> only Respawn.
+
+## android29 (2027-01-01, local only)
+Whole-screen pinch exactly like Zeetures + live surface/insets binding, DPI/atlas caps, controller-unsupported non-fatal. Code 29, SHA-256 `4650c943…7c08`. Not pushed/released.
+
+## android30 (2027-01-01) — 5-bug spec + layout architecture
+Code 30, `0.18.0-android30`, 465,867,536 bytes, SHA-256
+`e70de003766add4533cc226d12e4e05d8e917838c9f45510a6799a78033da378`.
+Local APK first, same file then GitHub release; no Actions build.
+Rollback android29 SHA `4650c943…7c08`. Cert `2fc59574…2208`.
+- Touch: `dispatch_touch_mouse` in run.rs — CursorMoved (physical
+  px; conrod/iced divide by scale_factor) before every synthetic
+  MouseInput, Started/Moved/Ended/Cancelled; map pinch-cancel and
+  bag long-press included. Controller unsupported non-fatal.
+- Immersive: manifest cutout shortEdges; apply_immersive_fullscreen
+  (FULLSCREEN|LAYOUT_IN_SCREEN|LAYOUT_INSET_DECOR|KEEP_SCREEN_ON)
+  on start and every resume. Responsive scale unchanged (720
+  logical height on S24 Ultra, safe-area bound).
+- Keyboard: focus-driven show/hide (only on input tap), IME commit
+  text/Enter/Backspace (incl. backspace-as-text) to conrod + iced.
+- wgpu: formats unchanged; Fifo default, Mailbox selectable in
+  Settings (presets no longer override); no VK_EXT_memory_budget /
+  DRM extension assumptions (default thresholds None).
+- Layout system (ui/responsive.rs): inventory_grid dynamic
+  columns/slot (alone 11, half 7, trade 6; slot >=88u where width
+  allows), diary_layout (nav/content/book/page/XP from frame),
+  window/column/clamp helpers; Diary nav 64u, character values in
+  fixed left-page column (no spine crossing); diagnostics debug!
+  only. Layout tests 8/8 standalone (resolutions/scenes bounds;
+  no emulator render claimed — phone screenshots are visual proof).
+- Paths unchanged. Settled gestures/windows preserved; no
+  D-pad/Jump/Attack/Roll/Interact buttons re-added.
+- Verification: release builds 10m19s + 10m55s, 6 warnings;
+  zipalign OK, apksigner v3 same cert, aapt2 code 30/min29/
+  target34/arm64, Stored resources.arsc/.so/assets, 10 entries,
+  no dex, exports present, 413 undefined symbols.

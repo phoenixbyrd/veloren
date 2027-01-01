@@ -285,6 +285,13 @@ impl Renderer {
             // TODO: Look into what we want here.
             flags: wgpu::InstanceFlags::from_build_config().with_env(),
             backend_options: wgpu::BackendOptions::default(),
+            // Default thresholds are None/None: nothing here
+            // assumes VK_EXT_memory_budget (absent on Adreno
+            // 750, logged as a wgpu warning) or desktop DRM
+            // display extensions exist. Surface format and
+            // present mode are likewise selected only from
+            // the caps the driver reports (see
+            // select_present_mode / select_alpha_mode).
             memory_budget_thresholds: wgpu::MemoryBudgetThresholds::default(),
         });
 

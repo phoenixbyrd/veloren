@@ -102,13 +102,13 @@ impl GraphicsSettings {
                 rain_occlusion: ShadowMapMode { resolution: 0.25 },
                 bloom: BloomMode::Off,
                 point_glow: 0.0,
-                present_mode: if cfg!(target_os = "android") {
-                    // Mailbox preferred; renderer falls back to
-                    // Fifo when unsupported.
-                    PresentMode::Mailbox
-                } else {
-                    self.render_mode.present_mode
-                },
+                // Android30: Fifo is the stable default
+                // (PresentMode::default); Mailbox stays
+                // selectable in Settings > Video and the
+                // renderer only uses a mode the surface
+                // actually supports. Presets must not
+                // silently override the user's choice.
+                present_mode: self.render_mode.present_mode,
                 upscale_mode: UpscaleMode { factor: 0.35 },
                 ..self.render_mode
             },
@@ -136,13 +136,13 @@ impl GraphicsSettings {
                 rain_occlusion: ShadowMapMode { resolution: 0.25 },
                 bloom: BloomMode::Off,
                 point_glow: 0.2,
-                present_mode: if cfg!(target_os = "android") {
-                    // Mailbox preferred; renderer falls back to
-                    // Fifo when unsupported.
-                    PresentMode::Mailbox
-                } else {
-                    self.render_mode.present_mode
-                },
+                // Android30: Fifo is the stable default
+                // (PresentMode::default); Mailbox stays
+                // selectable in Settings > Video and the
+                // renderer only uses a mode the surface
+                // actually supports. Presets must not
+                // silently override the user's choice.
+                present_mode: self.render_mode.present_mode,
                 upscale_mode: UpscaleMode {
                     // Android default 0.75 (James, android5);
                     // desktop low preset stays 0.65.
@@ -177,13 +177,13 @@ impl GraphicsSettings {
                     uniform_blur: false,
                 }),
                 point_glow: 0.2,
-                present_mode: if cfg!(target_os = "android") {
-                    // Mailbox preferred; renderer falls back to
-                    // Fifo when unsupported.
-                    PresentMode::Mailbox
-                } else {
-                    self.render_mode.present_mode
-                },
+                // Android30: Fifo is the stable default
+                // (PresentMode::default); Mailbox stays
+                // selectable in Settings > Video and the
+                // renderer only uses a mode the surface
+                // actually supports. Presets must not
+                // silently override the user's choice.
+                present_mode: self.render_mode.present_mode,
                 upscale_mode: UpscaleMode { factor: 0.85 },
                 ..self.render_mode
             },
@@ -214,13 +214,13 @@ impl GraphicsSettings {
                     uniform_blur: true,
                 }),
                 point_glow: 0.2,
-                present_mode: if cfg!(target_os = "android") {
-                    // Mailbox preferred; renderer falls back to
-                    // Fifo when unsupported.
-                    PresentMode::Mailbox
-                } else {
-                    self.render_mode.present_mode
-                },
+                // Android30: Fifo is the stable default
+                // (PresentMode::default); Mailbox stays
+                // selectable in Settings > Video and the
+                // renderer only uses a mode the surface
+                // actually supports. Presets must not
+                // silently override the user's choice.
+                present_mode: self.render_mode.present_mode,
                 upscale_mode: UpscaleMode { factor: 1.0 },
                 ..self.render_mode
             },
@@ -251,13 +251,13 @@ impl GraphicsSettings {
                     uniform_blur: true,
                 }),
                 point_glow: 0.2,
-                present_mode: if cfg!(target_os = "android") {
-                    // Mailbox preferred; renderer falls back to
-                    // Fifo when unsupported.
-                    PresentMode::Mailbox
-                } else {
-                    self.render_mode.present_mode
-                },
+                // Android30: Fifo is the stable default
+                // (PresentMode::default); Mailbox stays
+                // selectable in Settings > Video and the
+                // renderer only uses a mode the surface
+                // actually supports. Presets must not
+                // silently override the user's choice.
+                present_mode: self.render_mode.present_mode,
                 upscale_mode: UpscaleMode { factor: 1.25 },
                 ..self.render_mode
             },

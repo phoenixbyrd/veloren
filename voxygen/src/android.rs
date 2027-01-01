@@ -40,6 +40,24 @@ pub fn show_soft_input() {
     }
 }
 
+/// Immersive fullscreen (android30): hide status/nav decorations
+/// and lay out in the full screen incl. cutout short edges
+/// (manifest windowLayoutInDisplayCutoutMode=shortEdges). Safe-area
+/// insets are still applied to UI layout via `safe_insets`, so
+/// controls never sit under the cutout/gesture bar. Reapplied on
+/// resume because Android restores system bars after app switches.
+pub fn apply_immersive_fullscreen() {
+    if let Some(app) = app() {
+        app.set_window_flags(
+            WindowManagerFlags::FULLSCREEN
+                | WindowManagerFlags::LAYOUT_IN_SCREEN
+                | WindowManagerFlags::LAYOUT_INSET_DECOR
+                | WindowManagerFlags::KEEP_SCREEN_ON,
+            WindowManagerFlags::FORCE_NOT_FULLSCREEN,
+        );
+    }
+}
+
 pub fn hide_soft_input() {
     if let Some(app) = app() {
         app.hide_soft_input(false);
@@ -137,17 +155,22 @@ pub fn safe_insets() -> [f32; 4] {
     let Some(app) = app() else {
         return [0.0; 4];
     };
+    // Bind to the LIVE native window every call (create/resize/
+    // rotation/resume all re-derive; never a stale size). A
+    // content rect from before a rotation can exceed the new
+    // window: clamp it inside and cap each inset at 25% of the
+    // live dimension so layout can never clip off-screen.
     let rect = app.content_rect();
     let (win_w, win_h) = app
         .native_window()
         .map(|w| (w.width() as f32, w.height() as f32))
-        .unwrap_or((rect.right as f32, rect.bottom as f32));
-    [
-        (rect.left as f32).max(0.0),
-        (rect.top as f32).max(0.0),
-        (win_w - rect.right as f32).max(0.0),
-        (win_h - rect.bottom as f32).max(0.0),
-    ]
+        .filter(|(w, h)| *w > 0.0 && *h > 0.0)
+        .unwrap_or((rect.right.max(1) as f32, rect.bottom.max(1) as f32));
+    let left = (rect.left as f32).clamp(0.0, win_w * 0.25);
+    let top = (rect.top as f32).clamp(0.0, win_h * 0.25);
+    let right = (win_w - rect.right as f32).clamp(0.0, win_w * 0.25);
+    let bottom = (win_h - rect.bottom as f32).clamp(0.0, win_h * 0.25);
+    [left, top, right, bottom]
 }
 
 fn log_line(path: &Path, msg: &str) {
@@ -222,10 +245,9 @@ fn android_main(app: AndroidApp) {
 
     // Immersive fullscreen + keep screen on while playing. The manifest
     // theme removes title/status bars; these flags cover the rest.
-    app.set_window_flags(
-        WindowManagerFlags::FULLSCREEN | WindowManagerFlags::KEEP_SCREEN_ON,
-        WindowManagerFlags::empty(),
-    );
+    // APP is set above, so the shared helper can be used here and
+    // again on every resume (window.rs on_resumed).
+    apply_immersive_fullscreen();
 
     let internal = app
         .internal_data_path()

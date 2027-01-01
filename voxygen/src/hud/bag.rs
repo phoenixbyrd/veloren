@@ -99,19 +99,29 @@ fn bag_split(show: &Show) -> usize {
 
 /// (columns, spacing, slot_size) for the bag slot grids. Android
 /// ignores the compact-slots setting: finger-sized always.
-fn bag_grid(compact_mode: bool, grid_width: f64) -> (usize, f64, f64) {
+fn bag_grid(compact_mode: bool, grid_width: f64, grid_height: f64) -> (usize, f64, f64) {
     #[cfg(target_os = "android")]
     {
         let _ = compact_mode;
-        // Slot stays ~110u: 6 cols in a half, 12 alone full-width,
-        // 6 smaller (~67u) in a trade third.
-        // Android25: alone (full width) 10 cols x 4 rows of
-        // ~141u slots fills the window height; 12 cols left a
-        // huge empty bottom (James screenshot).
-        let columns = if grid_width > 900.0 { 10 } else { 6 };
-        let spacing = 8.0;
-        let slot = ((grid_width - spacing * (columns - 1) as f64) / columns as f64).max(48.0);
-        (columns, spacing, slot)
+        // Android30 layout system: dynamic columns/slot size
+        // balanced alone (11 cols, fits height) and split
+        // (7 cols half, 6 trade third), slot >=88u (~44dp)
+        // where the width allows. Capacity 36 = base bag;
+        // larger inventories scroll.
+        let g = crate::ui::responsive::inventory_grid(
+            grid_width,
+            grid_height,
+            36,
+            88.0,
+            150.0,
+        );
+        tracing::debug!(
+            columns = g.columns,
+            slot = g.slot,
+            rows = g.rows,
+            "inventory grid layout (dev diagnostics)"
+        );
+        (g.columns, g.spacing, g.slot)
     }
     #[cfg(not(target_os = "android"))]
     {
@@ -402,7 +412,7 @@ impl<'a> InventoryScroller<'a> {
             .settings
             .interface
             .toggle_compact_item_slots;
-        let (columns, spacing, slot_size) = bag_grid(compact_mode, grid_width);
+        let (columns, spacing, slot_size) = bag_grid(compact_mode, grid_width, (ui.win_h - 160.0).max(200.0));
 
         // Bag Slots
         for event in SlotGrid::new(
@@ -1645,7 +1655,7 @@ impl Widget for InventoryMenu<'_> {
             .settings
             .interface
             .toggle_compact_item_slots;
-        let (columns, spacing, slot_size) = bag_grid(compact_mode, grid_width);
+        let (columns, spacing, slot_size) = bag_grid(compact_mode, grid_width, (ui.win_h - 160.0).max(200.0));
         #[cfg(target_os = "android")]
         let scroll_size = columns * 5; // 5 visible rows
         #[cfg(not(target_os = "android"))]
@@ -2256,7 +2266,7 @@ impl Widget for GearMenu<'_> {
                 .settings
                 .interface
                 .toggle_compact_item_slots;
-            let (columns, spacing, slot_size) = bag_grid(compact_mode, grid_width);
+            let (columns, spacing, slot_size) = bag_grid(compact_mode, grid_width, (ui.win_h - 160.0).max(200.0));
             #[cfg(target_os = "android")]
             let scroll_size = columns * 2; // 2 visible rows in 200 height
             #[cfg(not(target_os = "android"))]

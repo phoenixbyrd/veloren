@@ -36,9 +36,19 @@ impl Scale {
     ) -> Self {
         Scale {
             mode,
-            scale_factor,
+            // Phone-safe DPI cap (S24 Ultra/Adreno): a bogus or
+            // stale density must not explode text/atlas sizes.
+            scale_factor: if scale_factor.is_finite() {
+                scale_factor.clamp(0.75, 4.5)
+            } else {
+                1.0
+            },
             physical_resolution,
-            extra_factor,
+            extra_factor: if extra_factor.is_finite() {
+                extra_factor.clamp(0.5, 2.0)
+            } else {
+                1.0
+            },
         }
     }
 
@@ -67,7 +77,7 @@ impl Scale {
     pub fn scale_factor_physical(&self) -> f64 {
         self.extra_factor
             * match self.mode {
-                ScaleMode::Absolute(scale) => scale,
+                ScaleMode::Absolute(scale) => scale.clamp(0.5, 4.5),
                 ScaleMode::DpiFactor => 1.0 * self.scale_factor,
                 // TODO: Reconsider iced UI scaling. Iced should support more adaptive widget
                 // scaling, and a RelativeToWindow may not be needed at all. But either way, the
@@ -79,13 +89,14 @@ impl Scale {
                         // clamped (see ui::responsive). Height-only
                         // scaling clipped windows on wide/short and
                         // portrait displays.
-                        super::responsive::android_scale_factor(
+                        super::responsive::android_scale_factor_insets(
                             [
                                 f64::from(self.physical_resolution.x),
                                 f64::from(self.physical_resolution.y),
                             ],
                             self.scale_factor,
                             [dims.x, dims.y],
+                            crate::android::safe_insets().map(f64::from),
                         )
                     }
                     #[cfg(not(target_os = "android"))]
@@ -107,6 +118,9 @@ impl Scale {
     /// Updates window size
     /// Returns true if the value was changed
     pub fn surface_resized(&mut self, new_res: Vec2<u32>) -> bool {
+        if new_res.x == 0 || new_res.y == 0 {
+            return false; // surface teardown: keep last live size
+        }
         let old_res = self.physical_resolution;
         self.physical_resolution = new_res;
         old_res != self.physical_resolution
@@ -116,7 +130,11 @@ impl Scale {
     /// Returns true if the value was changed
     pub fn scale_factor_changed(&mut self, scale_factor: f64) -> bool {
         let old_scale_factor = self.scale_factor;
-        self.scale_factor = scale_factor;
+        self.scale_factor = if scale_factor.is_finite() {
+            scale_factor.clamp(0.75, 4.5)
+        } else {
+            1.0
+        };
         old_scale_factor != self.scale_factor
     }
 

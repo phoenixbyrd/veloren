@@ -433,6 +433,11 @@ impl Widget for Diary<'_> {
         } else {
             (1202.0, 886.0)
         };
+        // Android30 layout system: one helper for nav/content/
+        // book/XP geometry (dev-only diagnostics).
+        let diary = crate::ui::responsive::diary_layout(frame_w, frame_h);
+        tracing::debug!(?diary, "diary layout (dev diagnostics)");
+        let nav_btn = if android { diary.nav_button } else { 50.0 };
         Image::new(self.imgs.diary_bg)
             .w_h(frame_w, frame_h)
             .mid_top_with_margin_on(ui.window, if android { 8.0 } else { 5.0 })
@@ -475,8 +480,8 @@ impl Widget for Diary<'_> {
         // Content Alignment
         Rectangle::fill_with(
             [
-                if android { (frame_w - 140.0).min(1198.0) } else { 1198.0 },
-                if android { frame_h - 60.0 } else { 838.0 },
+                if android { diary.content_w } else { 1198.0 },
+                if android { diary.content_h } else { 838.0 },
             ],
             color::TRANSPARENT,
         )
@@ -518,7 +523,7 @@ impl Widget for Diary<'_> {
                     Image::new(img).down_from(state.ids.section_btns[i - 1], 5.0)
                 }
             };
-            btn_img.w_h(50.0, 50.0).set(state.ids.section_imgs[i], ui);
+            btn_img.w_h(nav_btn, nav_btn).set(state.ids.section_imgs[i], ui);
             // Section Buttons
             let border_image = if section == *sel_section {
                 self.imgs.wpn_icon_border_pressed
@@ -538,7 +543,7 @@ impl Widget for Diary<'_> {
                 self.imgs.wpn_icon_border_press
             };
             let section_buttons = Button::image(border_image)
-                .w_h(50.0, 50.0)
+                .w_h(nav_btn, nav_btn)
                 .hover_image(hover_image)
                 .press_image(press_image)
                 .middle_of(state.ids.section_imgs[i])
@@ -609,7 +614,7 @@ impl Widget for Diary<'_> {
                             Image::new(img).down_from(state.ids.weapon_btns[i - 1], 5.0)
                         }
                     };
-                    btn_img.w_h(50.0, 50.0).set(state.ids.weapon_imgs[i], ui);
+                    btn_img.w_h(nav_btn, nav_btn).set(state.ids.weapon_imgs[i], ui);
 
                     // Lock Image
                     if locked {
@@ -662,7 +667,7 @@ impl Widget for Diary<'_> {
                     };
 
                     let wpn_button = Button::image(border_image)
-                        .w_h(50.0, 50.0)
+                        .w_h(nav_btn, nav_btn)
                         .hover_image(hover_image)
                         .press_image(press_image)
                         .middle_of(state.ids.weapon_imgs[i])
@@ -689,14 +694,14 @@ impl Widget for Diary<'_> {
                 let exp_txt = format!("{}/{}", current_exp, max_exp);
                 let available_pts = self.skill_set.available_sp(*sel_tab);
                 Image::new(self.imgs.diary_exp_bg)
-                    .w_h(480.0, 76.0)
+                    .w_h(if android { diary.xp_w } else { 480.0 }, 76.0)
                     .mid_bottom_with_margin_on(state.ids.content_align, 10.0)
                     .set(state.ids.exp_bar_bg, ui);
-                Rectangle::fill_with([400.0, 40.0], color::TRANSPARENT)
+                Rectangle::fill_with([if android { diary.xp_fill_w } else { 400.0 }, 40.0], color::TRANSPARENT)
                     .top_left_with_margins_on(state.ids.exp_bar_bg, 32.0, 40.0)
                     .set(state.ids.exp_bar_content_align, ui);
                 Image::new(self.imgs.bar_content)
-                    .w_h(400.0 * exp_percentage, 40.0)
+                    .w_h((if android { diary.xp_fill_w } else { 400.0 }) * exp_percentage, 40.0)
                     .top_left_with_margins_on(state.ids.exp_bar_content_align, 0.0, 0.0)
                     .color(Some(XP_COLOR))
                     .set(state.ids.exp_bar_content, ui);
@@ -838,7 +843,7 @@ impl Widget for Diary<'_> {
 
                 // Background Art
                 Image::new(self.imgs.book_bg)
-                    .w_h(if cfg!(target_os = "android") { 975.0 } else { 299.0 * 4.0 }, if cfg!(target_os = "android") { 600.0 } else { 184.0 * 4.0 })
+                    .w_h(if android { diary.book_w } else { 299.0 * 4.0 }, if android { diary.book_h } else { 184.0 * 4.0 })
                     .mid_top_with_margin_on(state.ids.content_align, 4.0)
                     //.graphics_for(state.ids.content_align)
                     .set(state.ids.spellbook_art, ui);
@@ -847,10 +852,10 @@ impl Widget for Diary<'_> {
                     .mid_bottom_with_margin_on(state.ids.content_align, 8.0)
                     .set(state.ids.spellbook_skills_bg, ui);
 
-                Rectangle::fill_with([if cfg!(target_os = "android") { 487.0 } else { 299.0 * 2.0 }, if cfg!(target_os = "android") { 600.0 } else { 184.0 * 4.0 }], color::TRANSPARENT)
+                Rectangle::fill_with([if android { diary.page_w } else { 299.0 * 2.0 }, if android { diary.book_h } else { 184.0 * 4.0 }], color::TRANSPARENT)
                     .top_left_with_margins_on(state.ids.spellbook_art, 0.0, 0.0)
                     .set(state.ids.sb_page_left_align, ui);
-                Rectangle::fill_with([if cfg!(target_os = "android") { 487.0 } else { 299.0 * 2.0 }, if cfg!(target_os = "android") { 600.0 } else { 184.0 * 4.0 }], color::TRANSPARENT)
+                Rectangle::fill_with([if android { diary.page_w } else { 299.0 * 2.0 }, if android { diary.book_h } else { 184.0 * 4.0 }], color::TRANSPARENT)
                     .top_right_with_margins_on(state.ids.spellbook_art, 0.0, 0.0)
                     .set(state.ids.sb_page_right_align, ui);
 
@@ -1192,7 +1197,7 @@ impl Widget for Diary<'_> {
             DiarySection::Character => {
                 // Background Art
                 Image::new(self.imgs.book_bg)
-                    .w_h(if cfg!(target_os = "android") { 975.0 } else { 299.0 * 4.0 }, if cfg!(target_os = "android") { 600.0 } else { 184.0 * 4.0 })
+                    .w_h(if android { diary.book_w } else { 299.0 * 4.0 }, if android { diary.book_h } else { 184.0 * 4.0 })
                     .mid_top_with_margin_on(state.ids.content_align, 4.0)
                     .set(state.ids.spellbook_art, ui);
 
@@ -1381,7 +1386,17 @@ impl Widget for Diary<'_> {
                         .font_size(self.fonts.cyri.scale(29))
                         .color(BLACK);
 
-                    if i == 0 {
+                    if android {
+                        // Fixed value column inside the left
+                        // page; label width varies by locale.
+                        number = number
+                            .top_left_with_margins_on(
+                                state.ids.spellbook_art,
+                                20.0 + i as f64 * 39.0,
+                                diary.page_w * 0.68,
+                            )
+                            .w(diary.page_w * 0.28);
+                    } else if i == 0 {
                         number = number.right_from(state.ids.stat_names[i], 165.0);
                     } else {
                         number = number.down_from(state.ids.stat_values[i - 1], 10.0);
@@ -1394,14 +1409,14 @@ impl Widget for Diary<'_> {
             DiarySection::Recipes => {
                 // Background Art
                 Image::new(self.imgs.book_bg)
-                    .w_h(if cfg!(target_os = "android") { 975.0 } else { 299.0 * 4.0 }, if cfg!(target_os = "android") { 600.0 } else { 184.0 * 4.0 })
+                    .w_h(if android { diary.book_w } else { 299.0 * 4.0 }, if android { diary.book_h } else { 184.0 * 4.0 })
                     .mid_top_with_margin_on(state.ids.content_align, 4.0)
                     .set(state.ids.spellbook_art, ui);
 
-                Rectangle::fill_with([if cfg!(target_os = "android") { 487.0 } else { 299.0 * 2.0 }, if cfg!(target_os = "android") { 600.0 } else { 184.0 * 4.0 }], color::TRANSPARENT)
+                Rectangle::fill_with([if android { diary.page_w } else { 299.0 * 2.0 }, if android { diary.book_h } else { 184.0 * 4.0 }], color::TRANSPARENT)
                     .top_left_with_margins_on(state.ids.spellbook_art, 0.0, 0.0)
                     .set(state.ids.sb_page_left_align, ui);
-                Rectangle::fill_with([if cfg!(target_os = "android") { 487.0 } else { 299.0 * 2.0 }, if cfg!(target_os = "android") { 600.0 } else { 184.0 * 4.0 }], color::TRANSPARENT)
+                Rectangle::fill_with([if android { diary.page_w } else { 299.0 * 2.0 }, if android { diary.book_h } else { 184.0 * 4.0 }], color::TRANSPARENT)
                     .top_right_with_margins_on(state.ids.spellbook_art, 0.0, 0.0)
                     .set(state.ids.sb_page_right_align, ui);
 

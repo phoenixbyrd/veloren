@@ -219,6 +219,35 @@ impl Runner {
     }
 
     #[cfg(target_os = "android")]
+    /// Android30: every synthetic touch-mouse button event is
+    /// preceded, in the same event-loop turn, by CursorMoved at
+    /// the exact touch position. `position` is physical pixels
+    /// (winit Touch::location / CursorMoved space); conrod
+    /// (ui::event) and iced (ui::ice::winit) each divide by the
+    /// window scale_factor to logical coordinates, so hover and
+    /// press land on the same widget with no offset. Started ->
+    /// Pressed, Ended/Cancelled -> Released, Moved -> CursorMoved
+    /// only (see handle_touch / handle_map_touch).
+    #[cfg(target_os = "android")]
+    fn dispatch_touch_mouse(
+        &mut self,
+        device_id: winit::event::DeviceId,
+        position: winit::dpi::PhysicalPosition<f64>,
+        state: winit::event::ElementState,
+        button: winit::event::MouseButton,
+    ) {
+        use winit::event::WindowEvent;
+        self.dispatch_window_event(WindowEvent::CursorMoved {
+            device_id,
+            position,
+        });
+        self.dispatch_window_event(WindowEvent::MouseInput {
+            device_id,
+            state,
+            button,
+        });
+    }
+
     fn handle_touch(&mut self, touch: winit::event::Touch) {
         use winit::event::{ElementState, MouseButton, TouchPhase, WindowEvent};
         // A finger that already belongs to the touch controls keeps
@@ -567,15 +596,12 @@ impl Runner {
                         false,
                     ));
                     let pos = touch.location;
-                    self.dispatch_window_event(WindowEvent::CursorMoved {
-                        device_id: touch.device_id,
-                        position: pos,
-                    });
-                    self.dispatch_window_event(WindowEvent::MouseInput {
-                        device_id: touch.device_id,
-                        state: ElementState::Pressed,
-                        button: MouseButton::Left,
-                    });
+                    self.dispatch_touch_mouse(
+                        touch.device_id,
+                        pos,
+                        ElementState::Pressed,
+                        MouseButton::Left,
+                    );
                 }
             },
             TouchPhase::Moved => {
@@ -645,15 +671,12 @@ impl Runner {
                     // the post-tick sync shows/re-shows the keyboard.
                     crate::android::request_ime_reassert();
                     self.global_state.window.touch_mouse_id = None;
-                    self.dispatch_window_event(WindowEvent::CursorMoved {
-                        device_id: touch.device_id,
-                        position: touch.location,
-                    });
-                    self.dispatch_window_event(WindowEvent::MouseInput {
-                        device_id: touch.device_id,
-                        state: ElementState::Released,
-                        button: MouseButton::Left,
-                    });
+                    self.dispatch_touch_mouse(
+                        touch.device_id,
+                        touch.location,
+                        ElementState::Released,
+                        MouseButton::Left,
+                    );
                 }
             },
         }
@@ -678,25 +701,23 @@ impl Runner {
                     // Synthetic mouse down (drag-pan / map buttons).
                     let window = &mut self.global_state.window;
                     window.touch_mouse_id = Some(touch.id);
-                    self.dispatch_window_event(WindowEvent::CursorMoved {
-                        device_id: touch.device_id,
-                        position: touch.location,
-                    });
-                    self.dispatch_window_event(WindowEvent::MouseInput {
-                        device_id: touch.device_id,
-                        state: ElementState::Pressed,
-                        button: MouseButton::Left,
-                    });
+                    self.dispatch_touch_mouse(
+                        touch.device_id,
+                        touch.location,
+                        ElementState::Pressed,
+                        MouseButton::Left,
+                    );
                 } else if self.map_pointers.len() == 2 {
                     // Pinch begins: end the mouse press so the drag
                     // does not fight the zoom.
                     if self.global_state.window.touch_mouse_id.is_some() {
                         self.global_state.window.touch_mouse_id = None;
-                        self.dispatch_window_event(WindowEvent::MouseInput {
-                            device_id: touch.device_id,
-                            state: ElementState::Released,
-                            button: MouseButton::Left,
-                        });
+                        self.dispatch_touch_mouse(
+                            touch.device_id,
+                            touch.location,
+                            ElementState::Released,
+                            MouseButton::Left,
+                        );
                     }
                     let (a, b) = (self.map_pointers[0].1, self.map_pointers[1].1);
                     self.map_pinch_dist = Some((a - b).magnitude());
@@ -740,15 +761,12 @@ impl Runner {
                 }
                 if self.global_state.window.touch_mouse_id == Some(touch.id) {
                     self.global_state.window.touch_mouse_id = None;
-                    self.dispatch_window_event(WindowEvent::CursorMoved {
-                        device_id: touch.device_id,
-                        position: touch.location,
-                    });
-                    self.dispatch_window_event(WindowEvent::MouseInput {
-                        device_id: touch.device_id,
-                        state: ElementState::Released,
-                        button: MouseButton::Left,
-                    });
+                    self.dispatch_touch_mouse(
+                        touch.device_id,
+                        touch.location,
+                        ElementState::Released,
+                        MouseButton::Left,
+                    );
                 }
             },
         }
@@ -760,7 +778,7 @@ impl Runner {
     /// is open so it cannot right-click anything else.
     #[cfg(target_os = "android")]
     fn check_menu_long_press(&mut self) {
-        use winit::event::{ElementState, MouseButton, WindowEvent};
+        use winit::event::{ElementState, MouseButton};
         let Some((_, start, current, since, fired)) = self.menu_press else {
             return;
         };
@@ -775,20 +793,18 @@ impl Runner {
             press.4 = true;
         }
         let device_id = winit::event::DeviceId::dummy();
-        self.dispatch_window_event(WindowEvent::CursorMoved {
+        self.dispatch_touch_mouse(
             device_id,
-            position: current,
-        });
-        self.dispatch_window_event(WindowEvent::MouseInput {
+            current,
+            ElementState::Pressed,
+            MouseButton::Right,
+        );
+        self.dispatch_touch_mouse(
             device_id,
-            state: ElementState::Pressed,
-            button: MouseButton::Right,
-        });
-        self.dispatch_window_event(WindowEvent::MouseInput {
-            device_id,
-            state: ElementState::Released,
-            button: MouseButton::Right,
-        });
+            current,
+            ElementState::Released,
+            MouseButton::Right,
+        );
     }
 
     /// Feed a (possibly synthetic) window event through the same UI

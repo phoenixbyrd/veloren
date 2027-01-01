@@ -172,7 +172,12 @@ fn conrod_convert_event(
         // text never reached conrod text fields (chat etc.) on any
         // platform that delivers text via IME instead of key events.
         WindowEvent::Ime(event::Ime::Commit(text)) => {
-            if text == "\n" || text == "\r" {
+            if text == "\u{8}" || text == "\u{7f}" {
+                // Some Android IMEs commit backspace as text
+                // instead of a KeyEvent; conrod text fields
+                // only delete on the Backspace key press.
+                Input::Press(input::Button::Keyboard(input::keyboard::Key::Backspace))
+            } else if text == "\n" || text == "\r" {
                 Input::Press(input::Button::Keyboard(input::keyboard::Key::Return))
             } else {
                 let text: String = text.chars().filter(|c| !c.is_control()).collect();

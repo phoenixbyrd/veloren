@@ -50,6 +50,12 @@ pub fn window_events(
     modifiers: winit::keyboard::ModifiersState,
 ) -> Vec<Event> {
     if let WindowEvent::Ime(winit::event::Ime::Commit(text)) = event {
+        if text == "\u{8}" || text == "\u{7f}" {
+            return vec![Event::Keyboard(keyboard::Event::KeyPressed {
+                key_code: keyboard::KeyCode::Backspace,
+                modifiers: self::modifiers(modifiers),
+            })];
+        }
         if text == "\n" || text == "\r" {
             return vec![Event::Keyboard(keyboard::Event::KeyPressed {
                 key_code: keyboard::KeyCode::Enter,

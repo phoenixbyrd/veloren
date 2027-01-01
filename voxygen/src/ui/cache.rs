@@ -33,6 +33,11 @@ impl Cache {
 
         let max_texture_size = renderer.max_texture_size();
 
+        // Phone-safe atlas cap: Adreno max texture is huge, but a
+        // full-resolution glyph atlas wastes GPU memory; 2048/dim
+        // is ample for HUD text at capped DPI.
+        #[cfg(target_os = "android")]
+        let max_texture_size = max_texture_size.min(2048);
         let glyph_cache_dims =
             Vec2::new(w, h).map(|e| (e * GLYPH_CACHE_SIZE).clamp(512, max_texture_size));
 
@@ -92,6 +97,8 @@ impl Cache {
         self.graphic_cache.clear_cache(renderer);
         self.text_cache.clear();
         let max_texture_size = renderer.max_texture_size();
+        #[cfg(target_os = "android")]
+        let max_texture_size = max_texture_size.min(2048);
         let cache_dims = renderer
             .resolution()
             .map(|e| (e * GLYPH_CACHE_SIZE).clamp(512, max_texture_size));

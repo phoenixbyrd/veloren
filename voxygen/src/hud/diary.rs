@@ -439,7 +439,7 @@ impl Widget for Diary<'_> {
         let nav_btn = if android { diary.nav_button } else { 50.0 };
         Image::new(self.imgs.diary_bg)
             .w_h(frame_w, frame_h)
-            .mid_top_with_margin_on(ui.window, if android { 8.0 } else { 5.0 })
+            .mid_top_with_margin_on(ui.window, if android { 28.0 } else { 5.0 })
             .color(Some(UI_MAIN))
             .set(state.ids.bg, ui);
 
@@ -516,7 +516,15 @@ impl Widget for Diary<'_> {
                     DiarySection::Recipes => self.imgs.crafting_ico,
                 };
 
-                if i == 0 {
+                if android {
+                    // android32: horizontal section navigation row
+                    // above the content (was a left vertical rail).
+                    if i == 0 {
+                        Image::new(img).top_left_with_margins_on(state.ids.content_align, -76.0, 0.0)
+                    } else {
+                        Image::new(img).right_from(state.ids.section_btns[i - 1], 8.0)
+                    }
+                } else if i == 0 {
                     Image::new(img).top_left_with_margins_on(state.ids.content_align, 0.0, -50.0)
                 } else {
                     Image::new(img).down_from(state.ids.section_btns[i - 1], 5.0)

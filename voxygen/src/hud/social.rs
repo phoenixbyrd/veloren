@@ -161,7 +161,7 @@ impl Widget for Social<'_> {
         // frame art 5x wide vs 1.5x tall ("exploded view").
         // With the bag open, centred in the left half.
         let social_window_size = if android {
-            let h = (ui.win_h - 16.0).max(1.0);
+            let h = (ui.win_h - 56.0).max(1.0);
             Vec2::new(310.0 * h / 460.0, h)
         } else {
             Vec2::new(310.0, 460.0)
@@ -183,7 +183,7 @@ impl Widget for Social<'_> {
         // Android keeps its fullscreen/half size + corner.
         if android {
             Image::new(self.imgs.social_bg_on)
-                .bottom_left_with_margins_on(ui.window, 8.0, social_left)
+                .bottom_left_with_margins_on(ui.window, 28.0, social_left)
                 .color(Some(UI_MAIN))
                 .w_h(social_window_size.x, social_window_size.y)
                 .set(state.ids.bg, ui);

@@ -3424,3 +3424,9 @@ Fresh mobile design system in voxygen/src/ui/mobile.rs
 stack/row/grid solvers, diary geometry by allocation) —
 remade differently from the android branch responsive
 helpers, which are untouched. Code 31.
+
+android32 (test): visibly new Veloren-themed presentation —
+warm stone/gold/parchment tints over Veloren textures, inset
+sheet windows (28u), 72%-width inventory sheet with larger
+slots, horizontal diary section nav, proportional crafting
+panes, warm chat sheet, gold touch buttons. Code 32.

@@ -64,9 +64,11 @@ use vek::{Vec2, approx::AbsDiffEq};
 fn bag_w(ui: &UiCell<'_>, split: usize) -> f64 {
     if cfg!(target_os = "android") {
         match split {
-            3 => ((ui.win_w - 32.0) / 3.0).clamp(1.0, (ui.win_w - 16.0).max(1.0)),
-            2 => (ui.win_w / 2.0 - 16.0).clamp(1.0, (ui.win_w - 16.0).max(1.0)),
-            _ => (ui.win_w - 16.0).max(1.0),
+            // android32 sheet: inset panels, inventory alone is a
+            // 72%-width sheet (not near-fullscreen), larger slots.
+            3 => ((ui.win_w - 112.0) / 3.0).clamp(1.0, (ui.win_w - 56.0).max(1.0)),
+            2 => (ui.win_w / 2.0 - 42.0).clamp(1.0, (ui.win_w - 56.0).max(1.0)),
+            _ => (ui.win_w * 0.72).clamp(1.0, (ui.win_w - 56.0).max(1.0)),
         }
     } else {
         424.0
@@ -110,7 +112,7 @@ fn bag_grid(compact_mode: bool, grid_width: f64, grid_height: f64) -> (usize, f6
         let (columns, slot, rows) = crate::ui::mobile::grid(
             [0.0, 0.0, grid_width, grid_height],
             36,
-            125.0,
+            150.0, // android32 larger touch slots
             crate::ui::mobile::space::SM,
         );
         tracing::debug!(columns, slot, rows, "mobile grid layout (dev diagnostics)");
@@ -133,7 +135,7 @@ fn bag_grid(compact_mode: bool, grid_width: f64, grid_height: f64) -> (usize, f6
 fn bag_margins(#[allow(unused_variables)] pos: Vec2<f64>) -> Vec2<f64> {
     #[cfg(target_os = "android")]
     {
-        Vec2::new(8.0, 8.0)
+        Vec2::new(28.0, 28.0)
     }
     #[cfg(not(target_os = "android"))]
     {

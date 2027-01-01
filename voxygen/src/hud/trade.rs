@@ -163,14 +163,14 @@ impl<'a> Trade<'a> {
         // trade centre, player right — three panels fill the
         // screen. Centre is a third wide, full height.
         let (tw, th) = if cfg!(target_os = "android") {
-            (((ui.win_w - 32.0) / 3.0).clamp(1.0, (ui.win_w - 16.0).max(1.0)), (ui.win_h - 16.0).max(1.0))
+            (((ui.win_w - 112.0) / 3.0).clamp(1.0, (ui.win_w - 56.0).max(1.0)), (ui.win_h - 56.0).max(1.0))
         } else {
             (424.0, 482.0)
         };
         Image::new(self.imgs.inv_middle_bg_bag)
             .w_h(tw, th)
             .color(Some(UI_MAIN))
-            .mid_bottom_with_margin_on(ui.window, if cfg!(target_os = "android") { 8.0 } else { 295.0 })
+            .mid_bottom_with_margin_on(ui.window, if cfg!(target_os = "android") { 28.0 } else { 295.0 })
             .set(state.ids.bg, ui);
         Image::new(self.imgs.inv_middle_frame)
             .w_h(tw, th)

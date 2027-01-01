@@ -60,9 +60,9 @@ widget_ids! {
 /// publishes the X rect from these constants for the touch
 /// layer (same pattern as chat X, android15), so the visual
 /// and hit-test cannot drift. Margin is from screen edge.
-pub const ANDROID_SETTINGS_CLOSE_MARGIN: f64 = 24.0;
+pub const ANDROID_SETTINGS_CLOSE_MARGIN: f64 = 36.0; // sheet inset 28 + 8
 pub const ANDROID_SETTINGS_CLOSE_SIZE: f64 = 64.0;
-const ANDROID_SETTINGS_FRAME_MARGIN: f64 = 16.0;
+const ANDROID_SETTINGS_FRAME_MARGIN: f64 = 28.0;
 
 const RESET_BUTTONS_HEIGHT: f64 = 34.0;
 const RESET_BUTTONS_WIDTH: f64 = 155.0;

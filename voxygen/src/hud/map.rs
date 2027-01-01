@@ -314,7 +314,7 @@ impl Widget for Map<'_> {
         );
         Image::new(self.imgs.map_bg)
             .w_h(frame_w, frame_h)
-            .mid_top_with_margin_on(ui.window, if android { 8.0 } else { 5.0 })
+            .mid_top_with_margin_on(ui.window, if android { 28.0 } else { 5.0 })
             .color(Some(UI_MAIN))
             .set(state.ids.bg, ui);
 

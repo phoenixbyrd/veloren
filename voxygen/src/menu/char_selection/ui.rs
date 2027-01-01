@@ -68,6 +68,9 @@ const STARTER_SWORDS: &str = "common.items.weapons.sword_1h.starter";
 // // Use in future MR to make this a starter weapon
 
 // TODO: use for info popup frame/background
+#[cfg(target_os = "android")]
+const UI_MAIN: Rgba<u8> = Rgba::new(196, 158, 104, 255); // warm stone/gold
+#[cfg(not(target_os = "android"))]
 const UI_MAIN: Rgba<u8> = Rgba::new(156, 179, 179, 255); // Greenish Blue
 
 image_ids_ice! {

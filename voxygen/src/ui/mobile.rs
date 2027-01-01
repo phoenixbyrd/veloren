@@ -77,8 +77,8 @@ pub mod chrome {
     pub const CLOSE: f64 = 44.0;
     pub const ICON: f64 = 44.0;
     pub const SCROLLBAR: f64 = 14.0;
-    pub const HEADER: f64 = 56.0;
-    pub const EDGE: f64 = 8.0;
+    pub const HEADER: f64 = 72.0;
+    pub const EDGE: f64 = 28.0; // android32 sheet inset: world visible around windows
 }
 
 const fn pick_f(android: f64, desktop: f64) -> f64 {
@@ -96,8 +96,8 @@ pub const fn small_font(desktop: u32) -> u32 { pick_u(type_ramp::SMALL, desktop)
 
 /// Fantasy surface palette (RGBA, dark translucent stone).
 pub mod palette {
-    pub const SURFACE: [f32; 4] = [0.10, 0.11, 0.12, 0.92];
-    pub const SURFACE_RAISED: [f32; 4] = [0.16, 0.17, 0.18, 0.95];
+    pub const SURFACE: [f32; 4] = [0.13, 0.10, 0.07, 0.94]; // warm stone
+    pub const SURFACE_RAISED: [f32; 4] = [0.23, 0.18, 0.12, 0.96];
     pub const BORDER: [f32; 4] = [0.45, 0.38, 0.24, 1.0];
     pub const ACCENT_GOLD: [f32; 4] = [0.85, 0.68, 0.32, 1.0];
     pub const TEXT_PARCHMENT: [f32; 4] = [0.92, 0.88, 0.78, 1.0];
@@ -213,7 +213,7 @@ pub fn diary_geometry(frame_w: f64, frame_h: f64) -> DiaryGeometry {
     DiaryGeometry {
         content_w,
         content_h,
-        nav_button: 64.0,
+        nav_button: 72.0,
         book_w,
         book_h,
         page_w: book_w / 2.0,
@@ -276,7 +276,7 @@ mod tests {
         assert_eq!(body_font(12), if cfg!(target_os = "android") { 16 } else { 12 });
         let f = frame_size([1560.0, 720.0], [1202.0, 886.0]);
         if cfg!(target_os = "android") {
-            assert_eq!(f, [1544.0, 704.0]);
+            assert_eq!(f, [1504.0, 664.0]);
         } else {
             assert_eq!(f, [1202.0, 886.0]);
         }

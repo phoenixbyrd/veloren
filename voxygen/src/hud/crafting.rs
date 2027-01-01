@@ -413,7 +413,7 @@ impl Widget for Crafting<'_> {
         // half. Saved drag position ignored on Android.
         let android = cfg!(target_os = "android");
         let crafting_window_size = if android {
-            Vec2::new((ui.win_w / 2.0 - 16.0).clamp(1.0, (ui.win_w - 16.0).max(1.0)), (ui.win_h - 16.0).max(1.0))
+            Vec2::new((ui.win_w / 2.0 - 42.0).clamp(1.0, (ui.win_w - 56.0).max(1.0)), (ui.win_h - 56.0).max(1.0))
         } else {
             Vec2::new(470.0, 460.0)
         };
@@ -421,7 +421,7 @@ impl Widget for Crafting<'_> {
         // Window
         let window_img = Image::new(self.imgs.crafting_window).color(Some(UI_MAIN));
         let window_img = if android {
-            window_img.bottom_left_with_margins_on(ui.window, 8.0, 8.0)
+            window_img.bottom_left_with_margins_on(ui.window, 28.0, 28.0)
         } else {
             window_img.bottom_right_with_margins_on(ui.window, crafting_pos.y, crafting_pos.x)
         };
@@ -468,12 +468,12 @@ impl Widget for Crafting<'_> {
         // 8..64, recipes 72..432 (360 wide, text wraps inside),
         // ingredients 440..756 (316 wide): 72+360+8+316+8 = 764.
         let (rec_w, rec_h, rec_x) = if android {
-            (360.0, crafting_window_size.y - 128.0, 72.0)
+            ((crafting_window_size.x - 96.0) * 0.52, crafting_window_size.y - 128.0, 72.0)
         } else {
             (184.0, 380.0, 5.0)
         };
         let (ing_w, ing_h) = if android {
-            (316.0, crafting_window_size.y - 120.0)
+            ((crafting_window_size.x - 96.0) * 0.48 - 8.0, crafting_window_size.y - 120.0)
         } else {
             (274.0, 340.0)
         };

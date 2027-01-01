@@ -63,7 +63,7 @@ pub const MAX_MESSAGES: usize = 100;
 /// publishes to the touch layer, which handles the tap directly
 /// (android15: the synthetic-mouse path never delivered it).
 pub const ANDROID_CHAT_CLOSE_SIZE: f64 = 84.0;
-pub const ANDROID_CHAT_CLOSE_MARGIN: f64 = 16.0;
+pub const ANDROID_CHAT_CLOSE_MARGIN: f64 = 36.0; // android32 sheet inset
 /// Android fullscreen chat input row geometry (UI units): row
 /// height, window margin, Send button width. Single source for
 /// the layout below and the input rect the HUD publishes to the
@@ -605,13 +605,13 @@ impl Widget for Chat<'_> {
         // border image puts no fill over the content area.
         if android_focused {
             Rectangle::fill_with(
-                [ui.win_w, ui.win_h],
-                Color::Rgba(0.16, 0.16, 0.17, 0.90),
+                [(ui.win_w - 56.0).max(1.0), (ui.win_h - 56.0).max(1.0)],
+                Color::Rgba(0.13, 0.10, 0.07, 0.94), // warm stone sheet
             )
             .middle_of(ui.window)
             .set(state.ids.chat_window_bg, ui);
             Image::new(self.imgs.diary_frame)
-                .w_h(ui.win_w, ui.win_h)
+                .w_h((ui.win_w - 56.0).max(1.0), (ui.win_h - 56.0).max(1.0))
                 .middle_of(ui.window)
                 .color(Some(super::UI_HIGHLIGHT_0))
                 .set(state.ids.chat_frame, ui);

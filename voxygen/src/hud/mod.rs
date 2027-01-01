@@ -149,6 +149,9 @@ use std::{
 use tracing::{instrument, trace, warn};
 use vek::*;
 
+#[cfg(target_os = "android")]
+const TEXT_COLOR: Color = Color::Rgba(0.96, 0.90, 0.76, 1.0); // parchment
+#[cfg(not(target_os = "android"))]
 const TEXT_COLOR: Color = Color::Rgba(1.0, 1.0, 1.0, 1.0);
 const TEXT_VELORITE: Color = Color::Rgba(0.0, 0.66, 0.66, 1.0);
 const TEXT_BLUE_COLOR: Color = Color::Rgba(0.8, 0.9, 1.0, 1.0);
@@ -216,9 +219,18 @@ const DEFAULT_NPC: Color = Color::Rgba(1.0, 1.0, 1.0, 1.0);
 const MARKED_NPC: Color = Color::Rgba(1.0, 0.8, 0.0, 1.0);
 
 // UI Color-Theme
+#[cfg(target_os = "android")]
+const UI_MAIN: Color = Color::Rgba(0.92, 0.74, 0.54, 1.0); // android32 warm stone tint over Veloren textures
+#[cfg(not(target_os = "android"))]
 const UI_MAIN: Color = Color::Rgba(0.61, 0.70, 0.70, 1.0); // Greenish Blue
+#[cfg(target_os = "android")]
+const UI_SUBTLE: Color = Color::Rgba(0.30, 0.23, 0.16, 1.0); // dark warm stone
+#[cfg(not(target_os = "android"))]
 const UI_SUBTLE: Color = Color::Rgba(0.2, 0.24, 0.24, 1.0); // Dark Greenish Blue
 //const UI_MAIN: Color = Color::Rgba(0.1, 0.1, 0.1, 0.97); // Dark
+#[cfg(target_os = "android")]
+const UI_HIGHLIGHT_0: Color = Color::Rgba(1.18, 0.88, 0.46, 1.0); // restrained gold frame
+#[cfg(not(target_os = "android"))]
 const UI_HIGHLIGHT_0: Color = Color::Rgba(0.79, 1.09, 1.09, 1.0);
 // Pull-Down menu BG color
 const MENU_BG: Color = Color::Rgba(0.1, 0.12, 0.12, 1.0);
@@ -1725,9 +1737,9 @@ impl Hud {
                     .w_h(21.0 * 1.5, 21.0 * 1.5)
                     .middle_of(ui_widgets.window)
                     .color(Some(Color::Rgba(
-                        1.0,
-                        1.0,
-                        1.0,
+                        1.10,
+                        0.90,
+                        0.66, // warm stone/parchment button tint
                         self.crosshair_opacity * global_state.settings.interface.crosshair_opacity,
                     )))
                     .set(self.ids.crosshair_charge, ui_widgets);
@@ -4968,7 +4980,7 @@ impl Hud {
                             (64.0 * dp * f) as f64,
                         )
                         .x_y(fx, fy)
-                        .color(Some(Color::Rgba(1.0, 1.0, 1.0, 1.0)))
+                        .color(Some(Color::Rgba(1.18, 0.88, 0.46, 1.0))) // gold Veloren frame
                         .floating(true)
                         .set(self.ids.touch_controls[controls.len()], ui_widgets);
                 }
@@ -5980,26 +5992,26 @@ impl Hud {
                 };
                 let mut rects: Vec<(&'static str, [f32; 4])> = Vec::new();
                 if self.show.map {
-                    rects.push(("map", rect(w - 8.0, 8.0)));
+                    rects.push(("map", rect(w - 28.0, 28.0)));
                 }
                 if self.show.diary {
-                    rects.push(("diary", rect(w - 8.0, 8.0)));
+                    rects.push(("diary", rect(w - 28.0, 28.0)));
                 }
                 if self.show.social {
                     // Android27: native-aspect panel centred
                     // (alone, or in the left half with bag).
-                    let panel_w = 310.0 * (h - 16.0).max(1.0) / 460.0;
+                    let panel_w = 310.0 * (h - 56.0).max(1.0) / 460.0;
                     let region_w = if self.show.bag { w / 2.0 } else { w };
                     let left = ((region_w - panel_w) / 2.0).max(8.0);
-                    rects.push(("social", rect(left + panel_w, 8.0)));
+                    rects.push(("social", rect(left + panel_w, 28.0)));
                 }
                 if self.show.crafting {
-                    rects.push(("crafting", rect(w / 2.0 - 8.0, 8.0)));
+                    rects.push(("crafting", rect(w / 2.0 - 14.0, 28.0)));
                 }
                 if self.show.trade {
-                    rects.push(("trade", rect(w - 8.0, 8.0)));
+                    rects.push(("trade", rect(w - 28.0, 28.0)));
                 } else if self.show.bag {
-                    rects.push(("bag", rect(w - 8.0, 8.0)));
+                    rects.push(("bag", rect(w - 28.0, 28.0)));
                 }
                 global_state.window.touch_window_close_rects = rects;
             }

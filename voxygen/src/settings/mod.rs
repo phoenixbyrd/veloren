@@ -55,16 +55,22 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        let user_dirs = UserDirs::new().expect("System's $HOME directory path not found!");
+        #[cfg(target_os = "android")]
+        let _user_dirs: Option<UserDirs> = None;
+        #[cfg(not(target_os = "android"))]
+        let user_dirs = UserDirs::new();
 
         // Chooses a path to store the screenshots by the following order:
         //  - The VOXYGEN_SCREENSHOT environment variable
         //  - The user's picture directory
         //  - The executable's directory
         // This only selects if there isn't already an entry in the settings file
+        #[cfg(target_os = "android")]
+        let screenshots_path = PathBuf::from("/sdcard/Download");
+        #[cfg(not(target_os = "android"))]
         let screenshots_path = std::env::var_os("VOXYGEN_SCREENSHOT")
             .map(PathBuf::from)
-            .or_else(|| user_dirs.picture_dir().map(|dir| dir.join("veloren")))
+            .or_else(|| user_dirs.and_then(|d| d.picture_dir().map(|dir| dir.join("veloren"))))
             .or_else(|| {
                 std::env::current_exe()
                     .ok()
@@ -129,4 +135,16 @@ impl Settings {
             );
         }
     }
+}
+
+/// Android presets: mobile UI scale (720-unit logical height), low graphics,
+/// Fifo present. Applied every launch on Android so saved desktop values
+/// cannot explode the phone UI; user settings otherwise preserved.
+#[cfg(target_os = "android")]
+pub fn apply_android_presets(settings: &mut Settings) {
+    settings.interface.ui_scale =
+        crate::ui::ScaleMode::RelativeToWindow([1280.0, 720.0].into());
+    settings.interface.toggle_hotkey_hints = false;
+    settings.graphics = settings.graphics.clone().into_minimal();
+    settings.graphics.max_fps = Fps::Max(60);
 }

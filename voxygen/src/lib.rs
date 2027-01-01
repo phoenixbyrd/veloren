@@ -11,7 +11,11 @@
 
 #[macro_use]
 pub mod ui;
+pub mod app;
+#[cfg(target_os = "android")]
+pub mod android;
 pub mod audio;
+pub mod touch;
 pub mod cli;
 pub mod cmd;
 mod credits;

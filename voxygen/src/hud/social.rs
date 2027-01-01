@@ -143,7 +143,7 @@ impl Widget for Social<'_> {
         .desc_text_color(TEXT_COLOR);
 
         let social_pos = self.global_state.settings.hud_position.social;
-        let social_window_size = Vec2::new(310.0, 460.0);
+        let social_window_size = if cfg!(target_os = "android") { Vec2::new(760.0, 672.0) } else { Vec2::new(310.0, 460.0) };
 
         // Window BG
         Image::new(self.imgs.social_bg_on)

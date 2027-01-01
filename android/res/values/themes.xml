@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!--
+      Fullscreen, no title/action bar. True immersive mode (hiding the
+      navigation bar and re-hiding it after a swipe) is a runtime call the
+      native side must make via WindowInsetsController / systemUiVisibility;
+      the theme only guarantees the window starts fullscreen and draws into
+      the display cutout area.
+    -->
+    <style name="AppTheme" parent="android:Theme.NoTitleBar.Fullscreen">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+        <!-- Draw under the notch/punch-hole in landscape instead of letterboxing. -->
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <!-- Black window background so launch/rotation never flashes white. -->
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+
+</resources>

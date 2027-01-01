@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Fresh Android packaging for Veloren (test-fresh branch, desktop base).
+  Pure-native app: no Java/Kotlin code, the game runs in
+  lib/arm64-v8a/libveloren_voxygen.so loaded by NativeActivity.
+  See ANDROID.md for the packaging contract and audit notes.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.james.veloren"
+    android:versionCode="33"
+    android:versionName="0.18.0-android33">
+
+    <uses-sdk
+        android:minSdkVersion="29"
+        android:targetSdkVersion="34" />
+
+    <!-- Multiplayer servers / server list. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Keep the CPU awake during gameplay (screen lock is handled by the
+         fullscreen activity itself; this only prevents CPU sleep). -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <application
+        android:label="Veloren"
+        android:icon="@mipmap/ic_launcher"
+        android:hasCode="false"
+        android:extractNativeLibs="false"
+        android:theme="@style/AppTheme">
+
+        <activity
+            android:name="android.app.NativeActivity"
+            android:exported="true"
+            android:screenOrientation="sensorLandscape"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale">
+            <meta-data
+                android:name="android.app.lib_name"
+                android:value="veloren_voxygen" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+    </application>
+
+</manifest>

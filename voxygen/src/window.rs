@@ -260,8 +260,8 @@ impl Window {
     pub fn new(
         settings: &Settings,
         runtime: &tokio::runtime::Runtime,
-    ) -> Result<(Window, EventLoop), Error> {
-        let event_loop = EventLoop::new().unwrap();
+        event_loop: &winit::event_loop::ActiveEventLoop,
+    ) -> Result<(Window, ()), Error> {
 
         let window = settings.graphics.window;
 
@@ -274,7 +274,7 @@ impl Window {
             ))
             .with_maximized(window.maximised);
 
-        #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+        #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "android")))]
         {
             use winit::platform::wayland::WindowAttributesExtWayland;
             attributes = attributes.with_name("net.veloren.veloren", "veloren");
@@ -298,6 +298,12 @@ impl Window {
 
         let keypress_map = HashMap::new();
 
+        #[cfg(target_os = "android")]
+        let gilrs: Option<Gilrs> = {
+            warn!("Controller input is unsupported on this platform; touch input active (non-fatal)");
+            None
+        };
+        #[cfg(not(target_os = "android"))]
         let gilrs = match Gilrs::new() {
             Ok(gilrs) => Some(gilrs),
             Err(gilrs::Error::NotImplemented(_dummy)) => {
@@ -371,7 +377,7 @@ impl Window {
 
         this.set_fullscreen_mode(settings.graphics.fullscreen);
 
-        Ok((this, event_loop))
+        Ok((this, ()))
     }
 
     pub fn renderer(&self) -> &Renderer { &self.renderer }
@@ -931,6 +937,9 @@ impl Window {
         use winit::window::CursorGrabMode;
 
         self.cursor_grabbed = grab;
+        #[cfg(target_os = "android")]
+        return;
+        #[cfg(not(target_os = "android"))]
         self.window.set_cursor_visible(!grab);
         let res = if grab {
             self.window

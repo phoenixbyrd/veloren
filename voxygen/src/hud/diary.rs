@@ -417,13 +417,13 @@ impl Widget for Diary<'_> {
         let frame_ani = (self.pulse * 4.0/* speed factor */).cos() * 0.5 + 0.8;
 
         Image::new(self.imgs.diary_bg)
-            .w_h(1202.0, 886.0)
-            .mid_top_with_margin_on(ui.window, 5.0)
+            .w_h(if cfg!(target_os = "android") { 1512.0 } else { 1202.0 }, if cfg!(target_os = "android") { 672.0 } else { 886.0 })
+            .mid_top_with_margin_on(ui.window, if cfg!(target_os = "android") { 24.0 } else { 5.0 })
             .color(Some(UI_MAIN))
             .set(state.ids.bg, ui);
 
         Image::new(self.imgs.diary_frame)
-            .w_h(1202.0, 886.0)
+            .w_h(if cfg!(target_os = "android") { 1512.0 } else { 1202.0 }, if cfg!(target_os = "android") { 672.0 } else { 886.0 })
             .middle_of(state.ids.bg)
             .color(Some(UI_HIGHLIGHT_0))
             .set(state.ids.frame, ui);
@@ -436,7 +436,7 @@ impl Widget for Diary<'_> {
 
         // X-Button
         if Button::image(self.imgs.close_btn)
-            .w_h(24.0, 25.0)
+            .w_h(if cfg!(target_os = "android") { 72.0 } else { 24.0 }, if cfg!(target_os = "android") { 72.0 } else { 25.0 })
             .hover_image(self.imgs.close_btn_hover)
             .press_image(self.imgs.close_btn_press)
             .top_right_with_margins_on(state.ids.frame, 0.0, 0.0)
@@ -455,8 +455,8 @@ impl Widget for Diary<'_> {
             .set(state.ids.title, ui);
 
         // Content Alignment
-        Rectangle::fill_with([599.0 * 2.0, 419.0 * 2.0], color::TRANSPARENT)
-            .mid_top_with_margin_on(state.ids.frame, 46.0)
+        Rectangle::fill_with(if cfg!(target_os = "android") { [1464.0, 496.0] } else { [599.0 * 2.0, 419.0 * 2.0] }, color::TRANSPARENT)
+            .mid_top_with_margin_on(state.ids.frame, if cfg!(target_os = "android") { 152.0 } else { 46.0 })
             .set(state.ids.content_align, ui);
 
         // Contents
@@ -489,12 +489,12 @@ impl Widget for Diary<'_> {
                 };
 
                 if i == 0 {
-                    Image::new(img).top_left_with_margins_on(state.ids.content_align, 0.0, -50.0)
+                    if cfg!(target_os = "android") { Image::new(img).top_left_with_margins_on(state.ids.frame, 96.0, 24.0) } else { Image::new(img).top_left_with_margins_on(state.ids.content_align, 0.0, -50.0) }
                 } else {
-                    Image::new(img).down_from(state.ids.section_btns[i - 1], 5.0)
+                    if cfg!(target_os = "android") { Image::new(img).right_from(state.ids.section_btns[i - 1], 16.0) } else { Image::new(img).down_from(state.ids.section_btns[i - 1], 5.0) }
                 }
             };
-            btn_img.w_h(50.0, 50.0).set(state.ids.section_imgs[i], ui);
+            btn_img.w_h(if cfg!(target_os = "android") { 72.0 } else { 50.0 }, if cfg!(target_os = "android") { 72.0 } else { 50.0 }).set(state.ids.section_imgs[i], ui);
             // Section Buttons
             let border_image = if section == *sel_section {
                 self.imgs.wpn_icon_border_pressed
@@ -514,7 +514,7 @@ impl Widget for Diary<'_> {
                 self.imgs.wpn_icon_border_press
             };
             let section_buttons = Button::image(border_image)
-                .w_h(50.0, 50.0)
+                .w_h(if cfg!(target_os = "android") { 72.0 } else { 50.0 }, if cfg!(target_os = "android") { 72.0 } else { 50.0 })
                 .hover_image(hover_image)
                 .press_image(press_image)
                 .middle_of(state.ids.section_imgs[i])

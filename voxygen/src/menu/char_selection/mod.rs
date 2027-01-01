@@ -98,6 +98,7 @@ impl PlayState for CharSelectionState {
     }
 
     fn tick(&mut self, global_state: &mut GlobalState, events: Vec<WinEvent>) -> PlayStateResult {
+        crate::touch::publish(false, true, false, false, false);
         span!(_guard, "tick", "<CharSelectionState as PlayState>::tick");
         let client_registered = {
             let client = self.client.borrow();

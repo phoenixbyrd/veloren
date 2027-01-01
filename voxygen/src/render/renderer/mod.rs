@@ -209,6 +209,9 @@ impl Renderer {
         // Note that since we only have to enable this once globally, there is no point
         // in doing this on rerender.
         // Self::enable_seamless_cube_maps(&mut device);
+        #[cfg(target_os = "android")]
+        let backends = wgpu::Backends::VULKAN;
+        #[cfg(not(target_os = "android"))]
         let backends = std::env::var("WGPU_BACKEND")
             .ok()
             .and_then(|backend| match backend.to_lowercase().as_str() {
@@ -387,7 +390,18 @@ impl Renderer {
                     .find(|mode| PresentMode::try_from(**mode).is_ok())
                     .expect("There should never be no supported present modes")
             },
-            alpha_mode: wgpu::CompositeAlphaMode::Opaque,
+            alpha_mode: if surface_capabilities
+                .alpha_modes
+                .contains(&wgpu::CompositeAlphaMode::Opaque)
+            {
+                wgpu::CompositeAlphaMode::Opaque
+            } else {
+                surface_capabilities
+                    .alpha_modes
+                    .first()
+                    .copied()
+                    .unwrap_or(wgpu::CompositeAlphaMode::Inherit)
+            },
             view_formats: Vec::new(),
         };
 

@@ -305,9 +305,9 @@ impl<'a> InventoryScroller<'a> {
             .settings
             .interface
             .toggle_compact_item_slots;
-        let columns = if compact_mode { 9 } else { 6 };
-        let spacing = if compact_mode { 2.0 } else { 5.8 };
-        let slot_size = if compact_mode { 40.0 } else { 57.8 };
+        let columns = if cfg!(target_os = "android") { 10 } else if compact_mode { 9 } else { 6 };
+        let spacing = if cfg!(target_os = "android") { 8.0 } else if compact_mode { 2.0 } else { 5.8 };
+        let slot_size = if cfg!(target_os = "android") { 92.0 } else if compact_mode { 40.0 } else { 57.8 };
 
         // Bag Slots
         for event in SlotGrid::new(
@@ -1069,9 +1069,10 @@ impl Widget for BagWindow<'_> {
         };
         let bg_frame_img = self.imgs.player_inv_frame_bag;
 
-        let mut bg = Image::new(bg_img).w_h(424.0, 700.0).color(Some(UI_MAIN));
+        let (bag_w, bag_h) = if cfg!(target_os = "android") { (1123.0, 672.0) } else { (424.0, 700.0) };
+        let mut bg = Image::new(bg_img).w_h(bag_w, bag_h).color(Some(UI_MAIN));
         if self.is_player && is_primary {
-            bg = bg.bottom_right_with_margins_on(ui.window, bag_pos.y, bag_pos.x);
+            bg = bg.bottom_right_with_margins_on(ui.window, if cfg!(target_os = "android") { 24.0 } else { bag_pos.y }, if cfg!(target_os = "android") { 24.0 } else { bag_pos.x });
         } else if !self.is_player {
             bg = bg.bottom_left_with_margins_on(ui.window, bag_pos.y, bag_pos.x);
         } else {
@@ -1087,7 +1088,7 @@ impl Widget for BagWindow<'_> {
         bg.set(self.bg_ids.bg, ui);
 
         Image::new(bg_frame_img)
-            .w_h(424.0, 700.0)
+            .w_h(bag_w, bag_h)
             .middle_of(self.bg_ids.bg)
             .color(Some(UI_HIGHLIGHT_0))
             .set(self.bg_ids.bg_frame, ui);
@@ -1129,7 +1130,7 @@ impl Widget for BagWindow<'_> {
         if is_primary {
             // Close button
             if Button::image(self.imgs.close_btn)
-                .w_h(24.0, 25.0)
+                .w_h(if cfg!(target_os = "android") { 72.0 } else { 24.0 }, if cfg!(target_os = "android") { 72.0 } else { 25.0 })
                 .hover_image(self.imgs.close_btn_hover)
                 .press_image(self.imgs.close_btn_press)
                 .top_right_of(self.bg_ids.bg_frame)
@@ -1510,8 +1511,8 @@ impl Widget for InventoryMenu<'_> {
         // The grid width and item slot size are all pixel perferct in their alignment
         // However, the slot spacing has a few pixel mismatches, but shouldn't be
         // noticable
-        let grid_width = 376.0;
-        let grid_height = 586.0;
+        let grid_width = if cfg!(target_os = "android") { 1059.0 } else { 376.0 };
+        let grid_height = if cfg!(target_os = "android") { 512.0 } else { 586.0 };
 
         // Alignment for Grid
         Rectangle::fill_with([grid_width, grid_height], color::TRANSPARENT)

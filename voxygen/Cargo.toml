@@ -11,6 +11,9 @@ default-run = "veloren-voxygen"
 [lints]
 workspace = true
 
+[lib]
+crate-type = ["cdylib", "rlib"]
+
 [package.metadata.nix]
 build = true
 app = true
@@ -157,7 +160,7 @@ winres = "0.1"
 mimalloc = { workspace = true }
 
 # Mumble
-[target.'cfg(not(target_os="macos"))'.dependencies]
+[target.'cfg(not(any(target_os="macos", target_os="android")))'.dependencies]
 mumble-link = "0.2.0"
 
 [dev-dependencies]
@@ -176,3 +179,6 @@ required-features = []
 [[bin]]
 name = "cmd_doc_gen"
 required-features = ["bin_cmd_doc_gen"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+winit = { version = "0.30.12", features = ["android-native-activity"] }

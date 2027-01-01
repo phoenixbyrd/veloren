@@ -408,11 +408,11 @@ impl Widget for Crafting<'_> {
         .desc_text_color(TEXT_COLOR);
 
         let crafting_pos = self.global_state.settings.hud_position.crafting;
-        let crafting_window_size = Vec2::new(470.0, 460.0);
+        let crafting_window_size = if cfg!(target_os = "android") { Vec2::new(1512.0, 672.0) } else { Vec2::new(470.0, 460.0) };
 
         // Window
         Image::new(self.imgs.crafting_window)
-            .bottom_right_with_margins_on(ui.window, crafting_pos.y, crafting_pos.x)
+            .bottom_right_with_margins_on(ui.window, if cfg!(target_os = "android") { 24.0 } else { crafting_pos.y }, if cfg!(target_os = "android") { 24.0 } else { crafting_pos.x })
             .color(Some(UI_MAIN))
             .w_h(crafting_window_size.x, crafting_window_size.y)
             .set(state.ids.window, ui);
@@ -432,7 +432,7 @@ impl Widget for Crafting<'_> {
 
         // Close Button
         if Button::image(self.imgs.close_btn)
-            .w_h(24.0, 25.0)
+            .w_h(if cfg!(target_os = "android") {72.0} else {24.0}, if cfg!(target_os = "android") {72.0} else {25.0})
             .hover_image(self.imgs.close_btn_hover)
             .press_image(self.imgs.close_btn_press)
             .top_right_with_margins_on(state.ids.window, 0.0, 0.0)
@@ -451,12 +451,12 @@ impl Widget for Crafting<'_> {
             .set(state.ids.title_main, ui);
 
         // Alignment
-        Rectangle::fill_with([184.0, 380.0], color::TRANSPARENT)
-            .top_left_with_margins_on(state.ids.window_frame, 72.0, 5.0)
+        Rectangle::fill_with(if cfg!(target_os = "android") { [520.0, 560.0] } else { [184.0, 380.0] }, color::TRANSPARENT)
+            .top_left_with_margins_on(state.ids.window_frame, if cfg!(target_os = "android") { 88.0 } else { 72.0 }, if cfg!(target_os = "android") { 88.0 } else { 5.0 })
             .scroll_kids_vertically()
             .set(state.ids.align_rec, ui);
-        Rectangle::fill_with([274.0, 340.0], color::TRANSPARENT)
-            .top_right_with_margins_on(state.ids.window, 72.0, 5.0)
+        Rectangle::fill_with(if cfg!(target_os = "android") { [856.0, 560.0] } else { [274.0, 340.0] }, color::TRANSPARENT)
+            .top_right_with_margins_on(state.ids.window, if cfg!(target_os = "android") { 24.0 } else { 72.0 }, if cfg!(target_os = "android") { 88.0 } else { 5.0 })
             .scroll_kids_vertically()
             .set(state.ids.align_ing, ui);
 

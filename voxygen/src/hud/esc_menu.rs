@@ -71,7 +71,7 @@ impl Widget for EscMenu<'_> {
         let widget::UpdateArgs { state, ui, .. } = args;
 
         Image::new(self.imgs.esc_frame)
-            .w_h(240.0, 380.0)
+            .w_h(if cfg!(target_os = "android") { 560.0 } else { 240.0 }, if cfg!(target_os = "android") { 640.0 } else { 380.0 })
             .color(Some(Color::Rgba(1.0, 1.0, 1.0, 0.9)))
             .middle_of(ui.window)
             .set(state.ids.esc_bg, ui);

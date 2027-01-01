@@ -94,6 +94,15 @@ impl Clock {
 
     pub fn game_dt(&self) -> Duration { Duration::from_secs_f64(self.last_game_dt) }
 
+    pub fn reset_after_pause(&mut self) {
+        self.last_tick = Instant::now();
+        self.last_work = Instant::now();
+        self.average_dt = self.target_dt.as_secs_f64();
+        self.last_real_dt = self.target_dt.as_secs_f64();
+        self.last_game_dt = self.target_dt.as_secs_f64();
+        self.real_time = self.game_time;
+    }
+
     pub fn tick(&mut self) {
         span!(_guard, "tick", "Clock::tick");
         span!(guard, "clock work");
@@ -138,6 +147,20 @@ impl Clock {
         self.average_busy = Lerp::lerp(self.average_busy, busy_time.as_secs_f64(), SMOOTH_WEIGHT);
 
         let tick_time = (this_tick - self.last_tick).as_secs_f64();
+        // Pause/resume (Android surface loss): discard huge gaps so gameplay
+        // does not run at catch-up speed after returning.
+        if tick_time > 0.5 {
+            self.average_dt = self.target_dt.as_secs_f64();
+            self.average_busy = self.target_dt.as_secs_f64();
+            self.average_variance = 0.0;
+            self.last_real_dt = self.target_dt.as_secs_f64();
+            self.last_game_dt = self.target_dt.as_secs_f64();
+            self.real_time = self.game_time;
+            self.last_tick = this_tick;
+            self.last_work = Instant::now();
+            self.tick += 1;
+            return;
+        }
         self.average_dt = Lerp::lerp(self.average_dt, tick_time, SMOOTH_WEIGHT);
 
         let variance = (tick_time - self.average_dt).abs();

@@ -216,10 +216,19 @@ const DEFAULT_NPC: Color = Color::Rgba(1.0, 1.0, 1.0, 1.0);
 const MARKED_NPC: Color = Color::Rgba(1.0, 0.8, 0.0, 1.0);
 
 // UI Color-Theme
+#[cfg(not(target_os = "android"))]
 const UI_MAIN: Color = Color::Rgba(0.61, 0.70, 0.70, 1.0); // Greenish Blue
+#[cfg(target_os = "android")]
+const UI_MAIN: Color = Color::Rgba(0.62, 0.52, 0.38, 1.0); // Veloren warm stone/parchment
+#[cfg(not(target_os = "android"))]
 const UI_SUBTLE: Color = Color::Rgba(0.2, 0.24, 0.24, 1.0); // Dark Greenish Blue
+#[cfg(target_os = "android")]
+const UI_SUBTLE: Color = Color::Rgba(0.16, 0.13, 0.10, 0.92); // warm dark stone
 //const UI_MAIN: Color = Color::Rgba(0.1, 0.1, 0.1, 0.97); // Dark
+#[cfg(not(target_os = "android"))]
 const UI_HIGHLIGHT_0: Color = Color::Rgba(0.79, 1.09, 1.09, 1.0);
+#[cfg(target_os = "android")]
+const UI_HIGHLIGHT_0: Color = Color::Rgba(1.05, 0.85, 0.45, 1.0); // gold
 // Pull-Down menu BG color
 const MENU_BG: Color = Color::Rgba(0.1, 0.12, 0.12, 1.0);
 //const UI_DARK_0: Color = Color::Rgba(0.25, 0.37, 0.37, 1.0);
@@ -354,6 +363,10 @@ widget_ids! {
         tut_arrow,
         tut_arrow_txt_bg,
         tut_arrow_txt,
+        touch_bg[],
+        touch_btn[],
+        touch_respawn,
+        touch_respawn_bg,
     }
 }
 
@@ -4750,6 +4763,91 @@ impl Hud {
                     self.show.intro = false;
                 },
             }
+        }
+
+
+        #[cfg(target_os = "android")]
+        {
+            // Fresh mobile overlay: solid Veloren icon buttons, action bar,
+            // dead-only Respawn. Publishes touch state + button rects (px).
+            let res = scale.scaled_resolution();
+            let (vw, vh) = (res.x, res.y);
+            let px = scale.scale_factor_physical();
+            let dead = client.state().ecs().read_storage::<Health>()
+                .get(info.viewpoint_entity).is_some_and(|h| h.is_dead);
+            let window_open = self.show.bag || self.show.crafting || self.show.trade
+                || self.show.social || self.show.diary || self.show.map
+                || self.show.esc_menu || matches!(self.show.open_windows, Windows::Settings);
+            let typing_now = Hud::is_captured::<widget::TextEdit>(ui_widgets);
+            crate::touch::publish(true, window_open, dead, typing_now,
+                client.is_wielding() == Some(true));
+            let mut rects: Vec<(&'static str, f64, f64, f64, f64)> = Vec::new();
+            let mut idx = 0usize;
+            let mut draw_btn = |ui_widgets: &mut conrod_core::UiCell,
+                                ids: &mut Ids,
+                                name: &'static str,
+                                img: conrod_core::image::Id,
+                                x: f64, y: f64, size: f64,
+                                rects: &mut Vec<(&'static str, f64, f64, f64, f64)>| {
+                if ids.touch_bg.len() <= idx {
+                    ids.touch_bg.resize(idx + 1, &mut ui_widgets.widget_id_generator());
+                    ids.touch_btn.resize(idx + 1, &mut ui_widgets.widget_id_generator());
+                }
+                let cx = x + size / 2.0 - vw / 2.0;
+                let cy = vh / 2.0 - (y + size / 2.0);
+                Image::new(self.imgs.diary_frame)
+                    .w_h(size, size).x_y(cx, cy)
+                    .color(Some(Color::Rgba(0.16, 0.13, 0.10, 1.0)))
+                    .set(ids.touch_bg[idx], ui_widgets);
+                Image::new(img)
+                    .w_h(size * 0.78, size * 0.78).x_y(cx, cy)
+                    .set(ids.touch_btn[idx], ui_widgets);
+                rects.push((name, x * px, y * px, size * px, size * px));
+                idx += 1;
+            };
+            if dead {
+                let (w, h) = (340.0, 112.0);
+                let (x, y) = ((vw - w) / 2.0, (vh - h) / 2.0);
+                Image::new(self.imgs.diary_frame).w_h(w, h)
+                    .x_y(0.0, 0.0).color(Some(Color::Rgba(0.16,0.13,0.10,1.0)))
+                    .set(self.ids.touch_respawn_bg, ui_widgets);
+                Text::new("Respawn").x_y(0.0, 0.0)
+                    .font_size(self.fonts.cyri.scale(36))
+                    .font_id(self.fonts.cyri.conrod_id).color(TEXT_COLOR)
+                    .set(self.ids.touch_respawn, ui_widgets);
+                rects.push(("respawn", x * px, y * px, w * px, h * px));
+            } else if !window_open {
+                // Sneak / Glide bottom-left, Sword bottom-right, Actions top-left
+                draw_btn(ui_widgets, &mut self.ids, "sneak", self.imgs.stealth_rating_ico,
+                    24.0, vh - 128.0, 104.0, &mut rects);
+                draw_btn(ui_widgets, &mut self.ids, "glide", self.imgs.icon_glider,
+                    144.0, vh - 128.0, 104.0, &mut rects);
+                draw_btn(ui_widgets, &mut self.ids, "sword", self.imgs.sword,
+                    vw - 148.0, vh - 148.0, 124.0, &mut rects);
+                draw_btn(ui_widgets, &mut self.ids, "actions", self.imgs.spellbook_ico,
+                    24.0, 24.0, 104.0, &mut rects);
+                if crate::touch::BAR_OPEN.load(std::sync::atomic::Ordering::Relaxed) {
+                    let items: [(&'static str, conrod_core::image::Id); 10] = [
+                        ("menu", self.imgs.settings),
+                        ("chat", self.imgs.chat_say),
+                        ("map", self.imgs.map_button),
+                        ("bag", self.imgs.icon_bag),
+                        ("craft", self.imgs.crafting_icon),
+                        ("diary", self.imgs.skilltree_ico),
+                        ("social", self.imgs.group_icon),
+                        ("settings", self.imgs.settings),
+                        ("trade", self.imgs.icon_bag),
+                        ("lantern", self.imgs.lantern_bg),
+                    ];
+                    for (i, (name, img)) in items.into_iter().enumerate() {
+                        draw_btn(ui_widgets, &mut self.ids, name, img,
+                            144.0 + i as f64 * 116.0, 24.0, 104.0, &mut rects);
+                    }
+                }
+            }
+            crate::touch::publish_buttons(rects);
+            // Soft keyboard only while a text field is focused/typing.
+            crate::android::sync_soft_input(typing_now);
         }
 
         // if a menu is open, notify window so it can restrict GameInputs

@@ -180,6 +180,7 @@ impl Prompt {
             .into()
     }
 
+    pub(super) fn any_focused(&self) -> bool { self.username.is_focused() || self.password.is_focused() }
     pub(super) fn focus_username(&mut self) {
         self.password = text_input::State::new();
         self.username = text_input::State::focused();

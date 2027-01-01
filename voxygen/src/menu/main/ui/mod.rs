@@ -697,6 +697,7 @@ impl Controls {
         } = &mut self.screen
         {
             screen.credentials.error = None;
+            #[cfg(not(target_os = "android"))]
             screen.credentials.focus_username();
             *connection_state = ConnectionState::CredentialsPrompt { auth_server };
         }
@@ -785,6 +786,13 @@ impl MainMenuUi {
     pub fn bg_img_spec(&self) -> &'static str { self.bg_img_spec }
 
     pub fn username(&self) -> String { self.controls.login_info.username.clone() }
+    pub fn any_text_focused(&self) -> bool {
+        match &self.controls.screen {
+            Screen::Login { screen, .. } => screen.banner.server.is_focused(),
+            Screen::Connecting { screen, .. } => screen.credentials.any_focused(),
+            _ => false,
+        }
+    }
 
     pub fn update_secure_service_status(&mut self, status: CredentialStatus) {
         self.controls.login_info.secure_service_status = status;

@@ -293,13 +293,13 @@ impl Widget for Map<'_> {
         .desc_text_color(TEXT_COLOR);
         // Frame
         Image::new(self.imgs.map_bg)
-            .w_h(1202.0, 886.0)
+            .w_h(if cfg!(target_os = "android") { 1512.0 } else { 1202.0 }, if cfg!(target_os = "android") { 672.0 } else { 886.0 })
             .mid_top_with_margin_on(ui.window, 5.0)
             .color(Some(UI_MAIN))
             .set(state.ids.bg, ui);
 
         Image::new(self.imgs.map_frame)
-            .w_h(1202.0, 886.0)
+            .w_h(if cfg!(target_os = "android") { 1512.0 } else { 1202.0 }, if cfg!(target_os = "android") { 672.0 } else { 886.0 })
             .middle_of(state.ids.bg)
             .color(Some(UI_HIGHLIGHT_0))
             .set(state.ids.frame, ui);

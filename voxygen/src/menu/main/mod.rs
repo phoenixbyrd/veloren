@@ -124,6 +124,9 @@ impl PlayState for MainMenuState {
     }
 
     fn tick(&mut self, global_state: &mut GlobalState, events: Vec<Event>) -> PlayStateResult {
+        crate::touch::publish(false, true, false, self.main_menu_ui.any_text_focused(), false);
+        #[cfg(target_os = "android")]
+        crate::android::sync_soft_input(self.main_menu_ui.any_text_focused());
         span!(_guard, "tick", "<MainMenuState as PlayState>::tick");
 
         // Poll the credential store status to auto-fill password on unlock.

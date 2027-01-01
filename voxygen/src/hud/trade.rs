@@ -160,12 +160,12 @@ const MAX_TRADE_SLOTS: usize = 16;
 impl<'a> Trade<'a> {
     fn background(&mut self, state: &mut ConrodState<'_, State>, ui: &mut UiCell<'_>) {
         Image::new(self.imgs.inv_middle_bg_bag)
-            .w_h(424.0, 482.0)
+            .w_h(if cfg!(target_os = "android") { 488.0 } else { 424.0 }, if cfg!(target_os = "android") { 672.0 } else { 482.0 })
             .color(Some(UI_MAIN))
-            .mid_bottom_with_margin_on(ui.window, 295.0)
+            .mid_bottom_with_margin_on(ui.window, if cfg!(target_os = "android") { 24.0 } else { 295.0 })
             .set(state.ids.bg, ui);
         Image::new(self.imgs.inv_middle_frame)
-            .w_h(424.0, 482.0)
+            .w_h(if cfg!(target_os = "android") { 488.0 } else { 424.0 }, if cfg!(target_os = "android") { 672.0 } else { 482.0 })
             .middle_of(state.ids.bg)
             .color(Some(UI_HIGHLIGHT_0))
             .set(state.ids.bg_frame, ui);

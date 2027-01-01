@@ -145,9 +145,9 @@ impl Widget for Social<'_> {
                 5.0,
             )
         })
-        .title_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 18 } else { 15 }))
+        .title_font_size(self.fonts.cyri.scale(crate::ui::mobile::title_font(15)))
         .parent(ui.window)
-        .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
+        .desc_font_size(self.fonts.cyri.scale(crate::ui::mobile::body_font(12)))
         .font_id(self.fonts.cyri.conrod_id)
         .desc_text_color(TEXT_COLOR);
 
@@ -212,7 +212,7 @@ impl Widget for Social<'_> {
             .set(state.ids.icon, ui);
         // X-Button
         if Button::image(self.imgs.close_btn)
-            .w_h(if cfg!(target_os = "android") { 44.0 } else { 24.0 }, if cfg!(target_os = "android") { 44.0 } else { 25.0 })
+            .w_h(crate::ui::mobile::close_size(24.0), crate::ui::mobile::close_size(25.0))
             .hover_image(self.imgs.close_btn_hover)
             .press_image(self.imgs.close_btn_press)
             .top_right_with_margins_on(state.ids.bg, if android { 6.0 } else { 0.0 }, if android { 6.0 } else { 0.0 })
@@ -256,13 +256,13 @@ impl Widget for Social<'_> {
         Text::new(&self.localized_strings.get_msg("hud-social-online"))
             .bottom_left_with_margins_on(state.ids.frame, if android { 22.0 } else { 18.0 }, if android { 20.0 } else { 10.0 })
             .font_id(self.fonts.cyri.conrod_id)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .color(TEXT_COLOR)
             .set(state.ids.online_txt, ui);
         Text::new(&player_count.to_string())
             .right_from(state.ids.online_txt, 5.0)
             .font_id(self.fonts.cyri.conrod_id)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .color(TEXT_COLOR)
             .set(state.ids.online_no, ui);
         // Adjust widget_id struct vec length to player count
@@ -379,7 +379,7 @@ impl Widget for Social<'_> {
             };
             if button
                 .label(&name_text_length_limited)
-                .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+                .label_font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
                 .label_y(conrod_core::position::Relative::Scalar(1.0))
                 .label_font_id(self.fonts.cyri.conrod_id)
                 .label_color(TEXT_COLOR)
@@ -574,7 +574,7 @@ impl Widget for Social<'_> {
                 .top_left_with_margins_on(state.ids.player_search_icon, -1.0, 22.0)
                 .w_h(if android { social_window_size.x - 110.0 } else { 215.0 }, if android { 40.0 } else { 20.0 })
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+                .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
                 .color(TEXT_COLOR)
                 .set(state.ids.player_search_input, ui)
         {
@@ -595,9 +595,9 @@ impl Widget for Social<'_> {
                 5.0,
             )
         })
-        .title_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 18 } else { 15 }))
+        .title_font_size(self.fonts.cyri.scale(crate::ui::mobile::title_font(15)))
         .parent(ui.window)
-        .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
+        .desc_font_size(self.fonts.cyri.scale(crate::ui::mobile::body_font(12)))
         .font_id(self.fonts.cyri.conrod_id)
         .desc_text_color(TEXT_COLOR);
 

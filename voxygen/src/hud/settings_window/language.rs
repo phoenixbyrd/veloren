@@ -84,7 +84,7 @@ impl Widget for Language<'_> {
             .parent(state.ids.window)
             .set(state.ids.window_r, ui);
         Scrollbar::y_axis(state.ids.window)
-            .thickness(if cfg!(target_os = "android") { 14.0 } else { 5.0 })
+            .thickness(crate::ui::mobile::scrollbar_size(5.0))
             .rgba(0.33, 0.33, 0.33, 1.0)
             .set(state.ids.window_scrollbar, ui);
 
@@ -110,7 +110,7 @@ impl Widget for Language<'_> {
                 .get_msg("hud-settings-language_send_to_server"),
         )
         .right_from(state.ids.send_to_server_checkbox, 10.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .graphics_for(state.ids.send_to_server_checkbox)
         .color(TEXT_COLOR)
@@ -138,7 +138,7 @@ impl Widget for Language<'_> {
                 .get_msg("hud-settings-english_fallback"),
         )
         .right_from(state.ids.english_fallback_button, 10.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .graphics_for(state.ids.english_fallback_button)
         .color(TEXT_COLOR)

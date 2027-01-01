@@ -256,7 +256,7 @@ impl Widget for Video<'_> {
             .parent(state.ids.window)
             .set(state.ids.window_r, ui);
         Scrollbar::y_axis(state.ids.window)
-            .thickness(if cfg!(target_os = "android") { 14.0 } else { 5.0 })
+            .thickness(crate::ui::mobile::scrollbar_size(5.0))
             .rgba(0.33, 0.33, 0.33, 1.0)
             .set(state.ids.window_scrollbar, ui);
 
@@ -285,7 +285,7 @@ impl Widget for Video<'_> {
             Text::new(&format!("Rebuilding pipelines: ({}/{})", complete, total))
                 .down_from(state.ids.fps_counter, 10.0)
                 .align_right_of(state.ids.fps_counter)
-                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+                .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
                 .font_id(self.fonts.cyri.conrod_id)
                 // TODO: make color pulse or something
                 .color(TEXT_COLOR)
@@ -303,7 +303,7 @@ impl Widget for Video<'_> {
                     .localized_strings
                     .get_msg("hud-settings-reset_graphics"),
             )
-            .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .label_font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .label_color(TEXT_COLOR)
             .label_font_id(self.fonts.cyri.conrod_id)
             .label_y(Relative::Scalar(2.0))
@@ -352,7 +352,7 @@ impl Widget for Video<'_> {
                 .hover_color(UI_MAIN)
                 .press_color(UI_HIGHLIGHT_0)
                 .right_from(lhs, 12.0)
-                .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+                .label_font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
                 .label_color(TEXT_COLOR)
                 .label_font_id(self.fonts.cyri.conrod_id)
                 .label_y(Relative::Scalar(2.0))
@@ -367,7 +367,7 @@ impl Widget for Video<'_> {
         // View Distance
         Text::new(&self.localized_strings.get_msg("hud-settings-view_distance"))
             .down_from(state.ids.reset_graphics_button, 10.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.terrain_vd_text, ui);
@@ -398,7 +398,7 @@ impl Widget for Video<'_> {
             format!("{terrain_view_distance} ({server_view_distance_limit})")
         })
         .right_from(state.ids.terrain_vd_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.terrain_vd_value, ui);
@@ -433,7 +433,7 @@ impl Widget for Video<'_> {
                 .get_msg("hud-settings-entity_view_distance"),
         )
         .up_from(state.ids.entity_vd_slider, 10.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.entity_vd_text, ui);
@@ -444,7 +444,7 @@ impl Widget for Video<'_> {
             format!("{entity_view_distance} ({soft_entity_vd_max})")
         })
         .right_from(state.ids.entity_vd_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.entity_vd_value, ui);
@@ -472,7 +472,7 @@ impl Widget for Video<'_> {
                 .get_msg("hud-settings-sprites_view_distance"),
         )
         .up_from(state.ids.sprite_dist_slider, 10.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.sprite_dist_text, ui);
@@ -482,7 +482,7 @@ impl Widget for Video<'_> {
             self.global_state.settings.graphics.sprite_render_distance
         ))
         .right_from(state.ids.sprite_dist_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.sprite_dist_value, ui);
@@ -490,7 +490,7 @@ impl Widget for Video<'_> {
         // LoD Distance
         Text::new(&self.localized_strings.get_msg("hud-settings-lod_distance"))
             .down_from(state.ids.terrain_vd_slider, 10.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.ld_text, ui);
@@ -517,7 +517,7 @@ impl Widget for Video<'_> {
             self.global_state.settings.graphics.lod_distance
         ))
         .right_from(state.ids.ld_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.ld_value, ui);
@@ -548,7 +548,7 @@ impl Widget for Video<'_> {
                 .get_msg("hud-settings-entities_detail_distance"),
         )
         .up_from(state.ids.figure_dist_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.figure_dist_text, ui);
@@ -561,7 +561,7 @@ impl Widget for Video<'_> {
                 .figure_lod_render_distance
         ))
         .right_from(state.ids.figure_dist_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.figure_dist_value, ui);
@@ -569,7 +569,7 @@ impl Widget for Video<'_> {
         // Max FPS
         Text::new(&self.localized_strings.get_msg("hud-settings-maximum_fps"))
             .down_from(state.ids.ld_slider, 10.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.max_fps_text, ui);
@@ -596,7 +596,7 @@ impl Widget for Video<'_> {
 
         Text::new(&self.global_state.settings.graphics.max_fps.to_string())
             .right_from(state.ids.max_fps_slider, 8.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.max_fps_value, ui);
@@ -609,7 +609,7 @@ impl Widget for Video<'_> {
         )
         .down_from(state.ids.ld_slider, 10.0)
         .right_from(state.ids.max_fps_value, 44.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.max_background_fps_text, ui);
@@ -645,7 +645,7 @@ impl Widget for Video<'_> {
                 .to_string(),
         )
         .right_from(state.ids.max_background_fps_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.max_background_fps_value, ui);
@@ -657,7 +657,7 @@ impl Widget for Video<'_> {
         Text::new(&self.localized_strings.get_msg("hud-settings-present_mode"))
             .down_from(state.ids.ld_slider, 10.0)
             .right_from(state.ids.max_background_fps_value, 40.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.present_mode_text, ui);
@@ -698,7 +698,7 @@ impl Widget for Video<'_> {
         // FOV
         Text::new(&self.localized_strings.get_msg("hud-settings-fov"))
             .down_from(state.ids.max_fps_slider, 10.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.fov_text, ui);
@@ -722,7 +722,7 @@ impl Widget for Video<'_> {
 
         Text::new(&format!("{}", self.global_state.settings.graphics.fov))
             .right_from(state.ids.fov_slider, 8.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.fov_value, ui);
@@ -730,7 +730,7 @@ impl Widget for Video<'_> {
         // LoD detail
         Text::new(&self.localized_strings.get_msg("hud-settings-lod_detail"))
             .down_from(state.ids.fov_slider, 10.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.lod_detail_text, ui);
@@ -760,7 +760,7 @@ impl Widget for Video<'_> {
             self.global_state.settings.graphics.lod_detail
         ))
         .right_from(state.ids.lod_detail_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.lod_detail_value, ui);
@@ -768,7 +768,7 @@ impl Widget for Video<'_> {
         // Gamma
         Text::new(&self.localized_strings.get_msg("hud-settings-gamma"))
             .down_from(state.ids.lod_detail_slider, 10.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.gamma_text, ui);
@@ -794,7 +794,7 @@ impl Widget for Video<'_> {
 
         Text::new(&format!("{:.2}", self.global_state.settings.graphics.gamma))
             .right_from(state.ids.gamma_slider, 8.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.gamma_value, ui);
@@ -819,7 +819,7 @@ impl Widget for Video<'_> {
 
         Text::new(&self.localized_strings.get_msg("hud-settings-exposure"))
             .up_from(state.ids.exposure_slider, 8.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.exposure_text, ui);
@@ -829,7 +829,7 @@ impl Widget for Video<'_> {
             self.global_state.settings.graphics.exposure
         ))
         .right_from(state.ids.exposure_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.exposure_value, ui);
@@ -853,7 +853,7 @@ impl Widget for Video<'_> {
         }
         Text::new(&self.localized_strings.get_msg("hud-settings-ambiance"))
             .up_from(state.ids.ambiance_slider, 8.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.ambiance_text, ui);
@@ -862,7 +862,7 @@ impl Widget for Video<'_> {
             (self.global_state.settings.graphics.ambiance * 100.0).round()
         ))
         .right_from(state.ids.ambiance_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.ambiance_value, ui);
@@ -874,7 +874,7 @@ impl Widget for Video<'_> {
                 .get_msg("hud-settings-antialiasing_mode"),
         )
         .down_from(state.ids.gamma_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.aa_mode_text, ui);
@@ -927,7 +927,7 @@ impl Widget for Video<'_> {
         let max_bloom = 0.3;
 
         Text::new(&self.localized_strings.get_msg("hud-settings-bloom"))
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .down_from(state.ids.aa_mode_list, 10.0)
             .color(TEXT_COLOR)
@@ -972,14 +972,14 @@ impl Widget for Video<'_> {
             format!("{}%", (bloom_intensity * 100.0 / max_bloom) as i32)
         })
         .right_from(state.ids.bloom_intensity_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.bloom_intensity_value, ui);
 
         // Point Glow
         Text::new(&self.localized_strings.get_msg("hud-settings-point_glow"))
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .down_from(state.ids.aa_mode_list, 10.0)
             .right_from(state.ids.bloom_intensity_value, 10.0)
@@ -1011,7 +1011,7 @@ impl Widget for Video<'_> {
             format!("{}%", (render_mode.point_glow * 100.0) as i32)
         })
         .right_from(state.ids.point_glow_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.point_glow_value, ui);
@@ -1023,7 +1023,7 @@ impl Widget for Video<'_> {
                 .get_msg("hud-settings-upscale_factor"),
         )
         .down_from(state.ids.bloom_intensity_slider, 8.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.upscale_factor_text, ui);
@@ -1069,7 +1069,7 @@ impl Widget for Video<'_> {
                 .get_msg("hud-settings-cloud_rendering_mode"),
         )
         .down_from(state.ids.upscale_factor_list, 8.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.cloud_mode_text, ui);
@@ -1121,7 +1121,7 @@ impl Widget for Video<'_> {
                 .get_msg("hud-settings-fluid_rendering_mode"),
         )
         .down_from(state.ids.cloud_mode_list, 8.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.fluid_mode_text, ui);
@@ -1160,7 +1160,7 @@ impl Widget for Video<'_> {
                 .get_msg("hud-settings-reflection_rendering_mode"),
         )
         .down_from(state.ids.fluid_mode_list, 8.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.reflection_mode_text, ui);
@@ -1203,7 +1203,7 @@ impl Widget for Video<'_> {
                 .get_msg("hud-settings-lighting_rendering_mode"),
         )
         .down_from(state.ids.reflection_mode_list, 8.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.lighting_mode_text, ui);
@@ -1246,7 +1246,7 @@ impl Widget for Video<'_> {
                 .get_msg("hud-settings-shadow_rendering_mode"),
         )
         .down_from(state.ids.lighting_mode_list, 8.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.shadow_mode_text, ui);
@@ -1291,7 +1291,7 @@ impl Widget for Video<'_> {
                     .get_msg("hud-settings-shadow_rendering_mode-map-resolution"),
             )
             .right_from(state.ids.shadow_mode_list, 10.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.shadow_mode_map_resolution_text, ui);
@@ -1322,7 +1322,7 @@ impl Widget for Video<'_> {
             // there's no reason to allocate for numbers).
             Text::new(&format!("{}", shadow_map_mode.resolution))
                 .right_from(state.ids.shadow_mode_map_resolution_slider, 8.0)
-                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+                .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
                 .font_id(self.fonts.cyri.conrod_id)
                 .color(TEXT_COLOR)
                 .set(state.ids.shadow_mode_map_resolution_value, ui);
@@ -1330,7 +1330,7 @@ impl Widget for Video<'_> {
 
         // Disable rain
         Text::new(&self.localized_strings.get_msg("hud-settings-rain"))
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .down_from(state.ids.shadow_mode_list, 10.0)
             .color(TEXT_COLOR)
@@ -1362,7 +1362,7 @@ impl Widget for Video<'_> {
                 .get_msg("hud-settings-rain_occlusion-resolution"),
         )
         .right_from(state.ids.rain_button, 64.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.rain_map_resolution_text, ui);
@@ -1390,14 +1390,14 @@ impl Widget for Video<'_> {
         }
         Text::new(&format!("{}", render_mode.rain_occlusion.resolution))
             .right_from(state.ids.rain_map_resolution_slider, 8.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.rain_map_resolution_value, ui);
 
         // GPU Profiler
         Text::new(&self.localized_strings.get_msg("hud-settings-gpu_profiler"))
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .down_from(state.ids.rain_label, 8.0)
             .color(TEXT_COLOR)
@@ -1423,7 +1423,7 @@ impl Widget for Video<'_> {
 
         // Particles
         Text::new(&self.localized_strings.get_msg("hud-settings-particles"))
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .down_from(state.ids.gpu_profiler_label, 8.0)
             .color(TEXT_COLOR)
@@ -1451,7 +1451,7 @@ impl Widget for Video<'_> {
                 .localized_strings
                 .get_msg("hud-settings-particle-chance"),
         )
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .right_from(state.ids.particles_label, 64.0)
         .color(TEXT_COLOR)
@@ -1476,14 +1476,14 @@ impl Widget for Video<'_> {
 
         Text::new(format!("{}%", (particle_chance * 100.0) as i32).as_str())
             .right_from(state.ids.particles_chance_slider, 8.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.particles_chance_value, ui);
 
         // Weapon trails
         Text::new(&self.localized_strings.get_msg("hud-settings-weapon_trails"))
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .down_from(state.ids.particles_label, 8.0)
             .color(TEXT_COLOR)
@@ -1512,7 +1512,7 @@ impl Widget for Video<'_> {
                 .localized_strings
                 .get_msg("hud-settings-flashing_lights"),
         )
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .down_from(state.ids.weapon_trails_label, 25.0)
         .color(TEXT_COLOR)
@@ -1538,7 +1538,7 @@ impl Widget for Video<'_> {
                 .localized_strings
                 .get_msg("hud-settings-flashing_lights_info"),
         )
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .right_from(state.ids.flashing_lights_label, 32.0)
         .color(TEXT_COLOR)
@@ -1569,7 +1569,7 @@ impl Widget for Video<'_> {
             .collect();
 
         Text::new(&self.localized_strings.get_msg("hud-settings-resolution"))
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .down_from(state.ids.flashing_lights_label, 25.0)
             .color(TEXT_COLOR)
@@ -1635,7 +1635,7 @@ impl Widget for Video<'_> {
             .collect();
 
         Text::new(&self.localized_strings.get_msg("hud-settings-bit_depth"))
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .down_from(state.ids.flashing_lights_label, 25.0)
             .right_from(state.ids.resolution, 8.0)
@@ -1691,7 +1691,7 @@ impl Widget for Video<'_> {
             .collect();
 
         Text::new(&self.localized_strings.get_msg("hud-settings-refresh_rate"))
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .down_from(state.ids.flashing_lights_label, 25.0)
             .right_from(state.ids.bit_depth, 8.0)
@@ -1743,7 +1743,7 @@ impl Widget for Video<'_> {
 
         // Fullscreen
         Text::new(&self.localized_strings.get_msg("hud-settings-fullscreen"))
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .down_from(state.ids.resolution, 8.0)
             .color(TEXT_COLOR)
@@ -1774,7 +1774,7 @@ impl Widget for Video<'_> {
                 .get_msg("hud-settings-fullscreen_mode"),
         )
         .down_from(state.ids.fullscreen_label, 8.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.fullscreen_mode_text, ui);

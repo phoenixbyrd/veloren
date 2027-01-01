@@ -408,7 +408,7 @@ impl<'a> Trade<'a> {
         )
         .title_font_size(self.fonts.cyri.scale(20))
         .parent(ui.window)
-        .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
+        .desc_font_size(self.fonts.cyri.scale(crate::ui::mobile::body_font(12)))
         .font_id(self.fonts.cyri.conrod_id)
         .desc_text_color(TEXT_COLOR);
 
@@ -463,9 +463,9 @@ impl<'a> Trade<'a> {
                     5.0,
                 )
             })
-            .title_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 18 } else { 15 }))
+            .title_font_size(self.fonts.cyri.scale(crate::ui::mobile::title_font(15)))
             .parent(ui.window)
-            .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
+            .desc_font_size(self.fonts.cyri.scale(crate::ui::mobile::body_font(12)))
             .font_id(self.fonts.cyri.conrod_id)
             .desc_text_color(TEXT_COLOR);
 
@@ -512,7 +512,7 @@ impl<'a> Trade<'a> {
             selected_content_scale: 1.067,
             amount_font: self.fonts.cyri.conrod_id,
             amount_margins: Vec2::new(-4.0, 0.0),
-            amount_font_size: self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }),
+            amount_font_size: self.fonts.cyri.scale(crate::ui::mobile::body_font(12)),
             amount_text_color: TEXT_COLOR,
             content_source: inventory,
             image_source: self.item_imgs,
@@ -689,7 +689,7 @@ impl<'a> Trade<'a> {
             .press_image(self.imgs.button_press)
             .bottom_left_with_margins_on(state.ids.bg, if cfg!(target_os = "android") { 24.0 } else { 90.0 }, if cfg!(target_os = "android") { 32.0 } else { 47.0 })
             .label(&self.localized_strings.get_msg("hud-trade-decline"))
-            .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .label_font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .label_color(TEXT_COLOR)
             .label_font_id(self.fonts.cyri.conrod_id)
             .label_y(Relative::Scalar(2.0))
@@ -705,7 +705,7 @@ impl<'a> Trade<'a> {
             .image_color(accept_button_luminance)
             .right_from(state.ids.decline_button, 20.0)
             .label(&self.localized_strings.get_msg("hud-trade-accept"))
-            .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .label_font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .label_color(TEXT_COLOR)
             .label_font_id(self.fonts.cyri.conrod_id)
             .label_y(Relative::Scalar(2.0))
@@ -768,7 +768,7 @@ impl<'a> Trade<'a> {
             Text::new(&input)
                 .top_left_with_margins_on(state.ids.amount_bg, 0.0, 22.0)
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+                .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
                 .color(TEXT_COLOR.alpha(0.7))
                 .set(state.ids.amount_open_label, ui);
             if Button::image(self.imgs.edit_btn)
@@ -811,7 +811,7 @@ impl<'a> Trade<'a> {
                 .mid_left_with_margin_on(state.ids.amount_bg, 22.0)
                 .w_h(138.0, if cfg!(target_os = "android") { 40.0 } else { 20.0 })
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+                .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
                 .color(text_color)
                 .set(state.ids.amount_input, ui)
                 && new_input != key.input
@@ -846,7 +846,7 @@ impl<'a> Trade<'a> {
             Text::new(&self.localized_strings.get_msg("hud-trade-amount_input"))
                 .middle_of(state.ids.amount_bg)
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+                .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
                 .color(TEXT_GRAY_COLOR.alpha(0.25))
                 .set(state.ids.amount_notice, ui);
         }

@@ -623,7 +623,7 @@ impl Widget for Tutorial<'_> {
                 .w_h(800.0, 350.0)
                 .set(state.ids.old_frame, ui);
             Scrollbar::y_axis(state.ids.old_frame)
-                .thickness(if cfg!(target_os = "android") { 14.0 } else { 5.0 })
+                .thickness(crate::ui::mobile::scrollbar_size(5.0))
                 .auto_hide(true)
                 .rgba(1.0, 1.0, 1.0, 0.2)
                 .set(state.ids.old_scrollbar, ui);
@@ -683,9 +683,9 @@ impl Widget for Tutorial<'_> {
                     5.0,
                 )
             })
-            .title_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 18 } else { 15 }))
+            .title_font_size(self.fonts.cyri.scale(crate::ui::mobile::title_font(15)))
             .parent(ui.window)
-            .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
+            .desc_font_size(self.fonts.cyri.scale(crate::ui::mobile::body_font(12)))
             .font_id(self.fonts.cyri.conrod_id)
             .desc_text_color(TEXT_COLOR);
 
@@ -925,11 +925,11 @@ impl Widget for DynamicTutorial<'_> {
         for (i, text) in action_txt.iter().enumerate() {
             let mut shadow_txt = RichText::new(text, self.imgs)
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+                .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
                 .color(BLACK);
             let mut main_txt = RichText::new(text, self.imgs)
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+                .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
                 .color(TEXT_COLOR);
 
             if i == 0 {

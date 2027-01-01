@@ -383,7 +383,7 @@ impl<'a> Widget for SlotGrid<'a> {
             amount_font: self.fonts.cyri.conrod_id,
             amount_margins: Vec2::new(-4.0, 0.0),
             amount_font_size: self.fonts.cyri.scale(
-                if cfg!(target_os = "android") { 16 } else { 12 },
+                crate::ui::mobile::body_font(12),
             ),
             amount_text_color: TEXT_COLOR,
             content_source: self.inventory,

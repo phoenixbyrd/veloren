@@ -224,7 +224,7 @@ impl Widget for Quest<'_> {
 
         // Close Button
         if Button::image(self._imgs.close_btn)
-            .w_h(if cfg!(target_os = "android") { 44.0 } else { 24.0 }, if cfg!(target_os = "android") { 44.0 } else { 25.0 })
+            .w_h(crate::ui::mobile::close_size(24.0), crate::ui::mobile::close_size(25.0))
             .hover_image(self._imgs.close_btn_hover)
             .press_image(self._imgs.close_btn_press)
             .top_right_with_margins_on(state.ids.frame, 2.0, 4.0)
@@ -251,7 +251,7 @@ impl Widget for Quest<'_> {
             })
             .bottom_right_with_margins_on(state.ids.text_align, 12.0, 12.0)
             .font_id(self.fonts.cyri.conrod_id)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::body_font(12)))
             .color(Color::Rgba(
                 1.0,
                 1.0,
@@ -378,7 +378,7 @@ impl Widget for Quest<'_> {
                     Text::new(&format!("x{amount}"))
                         .mid_left_with_margin_on(state.ids.quest_responses_icons[i], tweak!(24.0))
                         .font_id(self.fonts.cyri.conrod_id)
-                        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
+                        .font_size(self.fonts.cyri.scale(crate::ui::mobile::body_font(12)))
                         .color(if is_valid {
                             TEXT_COLOR
                         } else {

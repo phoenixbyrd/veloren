@@ -169,9 +169,9 @@ impl Widget for Group<'_> {
                 5.0,
             )
         })
-        .title_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 18 } else { 15 }))
+        .title_font_size(self.fonts.cyri.scale(crate::ui::mobile::title_font(15)))
         .parent(ui.window)
-        .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
+        .desc_font_size(self.fonts.cyri.scale(crate::ui::mobile::body_font(12)))
         .font_id(self.fonts.cyri.conrod_id)
         .desc_text_color(TEXT_COLOR);
 
@@ -769,7 +769,7 @@ impl Widget for Group<'_> {
                     .scroll_kids_vertically()
                     .set(state.ids.scroll_area, ui);
                 Scrollbar::y_axis(state.ids.scroll_area)
-                    .thickness(if cfg!(target_os = "android") { 14.0 } else { 5.0 })
+                    .thickness(crate::ui::mobile::scrollbar_size(5.0))
                     .rgba(0.33, 0.33, 0.33, 1.0)
                     .set(state.ids.scrollbar, ui);
                 // List member names
@@ -802,7 +802,7 @@ impl Widget for Group<'_> {
                         TEXT_COLOR
                     })
                     .label_font_id(self.fonts.cyri.conrod_id)
-                    .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
+                    .label_font_size(self.fonts.cyri.scale(crate::ui::mobile::body_font(12)))
                     .set(state.ids.members[i], ui)
                     .was_clicked()
                     {
@@ -886,7 +886,7 @@ impl Widget for Group<'_> {
                 .was_clicked();
             RichText::new(&accept_message, self.imgs)
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
+                .font_size(self.fonts.cyri.scale(crate::ui::mobile::body_font(12)))
                 .color(TEXT_COLOR)
                 .middle_of(state.ids.btn_accept)
                 .graphics_for(state.ids.btn_accept)
@@ -932,7 +932,7 @@ impl Widget for Group<'_> {
                 .was_clicked();
             RichText::new(&decline_message, self.imgs)
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
+                .font_size(self.fonts.cyri.scale(crate::ui::mobile::body_font(12)))
                 .color(TEXT_COLOR)
                 .middle_of(state.ids.btn_decline)
                 .graphics_for(state.ids.btn_decline)

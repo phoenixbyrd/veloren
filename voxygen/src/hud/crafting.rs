@@ -385,7 +385,7 @@ impl Widget for Crafting<'_> {
         )
         .title_font_size(self.fonts.cyri.scale(20))
         .parent(ui.window)
-        .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
+        .desc_font_size(self.fonts.cyri.scale(crate::ui::mobile::body_font(12)))
         .font_id(self.fonts.cyri.conrod_id)
         .desc_text_color(TEXT_COLOR);
         // Tab tooltips
@@ -401,9 +401,9 @@ impl Widget for Crafting<'_> {
                 5.0,
             )
         })
-        .title_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 18 } else { 15 }))
+        .title_font_size(self.fonts.cyri.scale(crate::ui::mobile::title_font(15)))
         .parent(ui.window)
-        .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
+        .desc_font_size(self.fonts.cyri.scale(crate::ui::mobile::body_font(12)))
         .font_id(self.fonts.cyri.conrod_id)
         .desc_text_color(TEXT_COLOR);
 
@@ -444,7 +444,7 @@ impl Widget for Crafting<'_> {
 
         // Close Button
         if Button::image(self.imgs.close_btn)
-            .w_h(if cfg!(target_os = "android") { 44.0 } else { 24.0 }, if cfg!(target_os = "android") { 44.0 } else { 25.0 })
+            .w_h(crate::ui::mobile::close_size(24.0), crate::ui::mobile::close_size(25.0))
             .hover_image(self.imgs.close_btn_hover)
             .press_image(self.imgs.close_btn_press)
             .top_right_with_margins_on(state.ids.window, 0.0, 0.0)
@@ -892,7 +892,7 @@ impl Widget for Crafting<'_> {
                 } else {
                     TEXT_GRAY_COLOR
                 })
-                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
+                .font_size(self.fonts.cyri.scale(crate::ui::mobile::body_font(12)))
                 .font_id(self.fonts.cyri.conrod_id)
                 .w(if cfg!(target_os = "android") { 298.0 } else { 163.0 })
                 .wrap_by_word()
@@ -1046,7 +1046,7 @@ impl Widget for Crafting<'_> {
             Text::new(title)
                 .mid_top_with_margin_on(state.ids.align_ing, -22.0)
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+                .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
                 .color(TEXT_COLOR)
                 .parent(state.ids.window)
                 .set(state.ids.title_ing, ui);
@@ -1096,7 +1096,7 @@ impl Widget for Crafting<'_> {
                 selected_content_scale: 1.067,
                 amount_font: self.fonts.cyri.conrod_id,
                 amount_margins: Vec2::new(-4.0, 0.0),
-                amount_font_size: self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }),
+                amount_font_size: self.fonts.cyri.scale(crate::ui::mobile::body_font(12)),
                 amount_text_color: TEXT_COLOR,
                 content_source: self.inventory,
                 image_source: self.item_imgs,
@@ -1433,7 +1433,7 @@ impl Widget for Crafting<'_> {
                         .w_h(55.0, 55.0)
                         .label(&name)
                         .label_color(TEXT_COLOR)
-                        .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+                        .label_font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
                         .label_font_id(self.fonts.cyri.conrod_id)
                         .label_y(conrod_core::position::Relative::Scalar(-64.0))
                         .label_x(conrod_core::position::Relative::Scalar(0.0))
@@ -1492,7 +1492,7 @@ impl Widget for Crafting<'_> {
                     .w_h(55.0, 55.0)
                     .label(&output_text)
                     .label_color(TEXT_COLOR)
-                    .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+                    .label_font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
                     .label_font_id(self.fonts.cyri.conrod_id)
                     .label_y(conrod_core::position::Relative::Scalar(-24.0))
                     .label_x(conrod_core::position::Relative::Scalar(24.0))
@@ -1675,7 +1675,7 @@ impl Widget for Crafting<'_> {
                         )
                         .label_y(conrod_core::position::Relative::Scalar(1.0))
                         .label_color(color)
-                        .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
+                        .label_font_size(self.fonts.cyri.scale(crate::ui::mobile::body_font(12)))
                         .label_font_id(self.fonts.cyri.conrod_id)
                         .image_color(color)
                         .down_from(state.ids.craft_slots[0], 45.0)
@@ -1702,7 +1702,7 @@ impl Widget for Crafting<'_> {
                         .label(&self.localized_strings.get_msg("hud-crafting-repair_all"))
                         .label_y(conrod_core::position::Relative::Scalar(1.0))
                         .label_color(color)
-                        .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
+                        .label_font_size(self.fonts.cyri.scale(crate::ui::mobile::body_font(12)))
                         .label_font_id(self.fonts.cyri.conrod_id)
                         .image_color(color)
                         .down_from(state.ids.repair_buttons[0], 5.0)
@@ -1769,7 +1769,7 @@ impl Widget for Crafting<'_> {
                 } else {
                     TEXT_GRAY_COLOR
                 })
-                .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
+                .label_font_size(self.fonts.cyri.scale(crate::ui::mobile::body_font(12)))
                 .label_font_id(self.fonts.cyri.conrod_id)
                 .image_color(if can_perform {
                     TEXT_COLOR
@@ -1864,7 +1864,7 @@ impl Widget for Crafting<'_> {
                     } else {
                         TEXT_GRAY_COLOR
                     })
-                    .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
+                    .label_font_size(self.fonts.cyri.scale(crate::ui::mobile::body_font(12)))
                     .label_font_id(self.fonts.cyri.conrod_id)
                     .image_color(if can_perform {
                         TEXT_COLOR
@@ -1953,7 +1953,7 @@ impl Widget for Crafting<'_> {
                 Text::new(&self.localized_strings.get_msg(station_name))
                     .right_from(state.ids.req_station_img, 10.0)
                     .font_id(self.fonts.cyri.conrod_id)
-                    .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+                    .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
                     .color(
                         if self.show.crafting_fields.craft_sprite.map(|(_, s)| s)
                             == recipe.craft_sprite
@@ -2235,7 +2235,7 @@ impl Widget for Crafting<'_> {
                         Text::new(&name)
                             .right_from(state.ids.ingredient_frame[i], 10.0)
                             .font_id(self.fonts.cyri.conrod_id)
-                            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+                            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
                             .color(col)
                             .set(state.ids.ingredients[i], ui);
                     } else {
@@ -2287,7 +2287,7 @@ impl Widget for Crafting<'_> {
                         Text::new(&input)
                             .right_from(state.ids.ingredient_frame[i], 10.0)
                             .font_id(self.fonts.cyri.conrod_id)
-                            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
+                            .font_size(self.fonts.cyri.scale(crate::ui::mobile::body_font(12)))
                             .color(col)
                             .wrap_by_word()
                             .w(150.0)
@@ -2331,7 +2331,7 @@ impl Widget for Crafting<'_> {
             )
             .mid_bottom_with_margin_on(state.ids.dismantle_img, -60.0)
             .font_id(self.fonts.cyri.conrod_id)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .color(TEXT_COLOR)
             .parent(state.ids.window)
             .set(state.ids.dismantle_txt, ui);
@@ -2360,7 +2360,7 @@ impl Widget for Crafting<'_> {
                 .top_left_with_margins_on(state.ids.btn_close_search, -2.0, 18.0)
                 .w_h(138.0, if cfg!(target_os = "android") { 40.0 } else { 20.0 })
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+                .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
                 .color(TEXT_COLOR)
                 .parent(state.ids.window)
                 .set(state.ids.input_search, ui)
@@ -2371,7 +2371,7 @@ impl Widget for Crafting<'_> {
             Text::new(&self.localized_strings.get_msg("hud-crafting-recipes"))
                 .mid_top_with_margin_on(state.ids.align_rec, if cfg!(target_os = "android") { -40.0 } else { -22.0 })
                 .font_id(self.fonts.cyri.conrod_id)
-                .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+                .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
                 .color(TEXT_COLOR)
                 .parent(state.ids.window)
                 .set(state.ids.title_rec, ui);
@@ -2432,11 +2432,11 @@ impl Widget for Crafting<'_> {
 
         // Scrollbars
         Scrollbar::y_axis(state.ids.align_rec)
-            .thickness(if cfg!(target_os = "android") { 14.0 } else { 5.0 })
+            .thickness(crate::ui::mobile::scrollbar_size(5.0))
             .rgba(0.66, 0.66, 0.66, 1.0)
             .set(state.ids.scrollbar_rec, ui);
         Scrollbar::y_axis(state.ids.align_ing)
-            .thickness(if cfg!(target_os = "android") { 14.0 } else { 5.0 })
+            .thickness(crate::ui::mobile::scrollbar_size(5.0))
             .rgba(0.66, 0.66, 0.66, 1.0)
             .set(state.ids.scrollbar_ing, ui);
 

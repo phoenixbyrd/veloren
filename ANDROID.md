@@ -3417,3 +3417,10 @@ Rollback android29 SHA `4650c943…7c08`. Cert `2fc59574…2208`.
   zipalign OK, apksigner v3 same cert, aapt2 code 30/min29/
   target34/arm64, Stored resources.arsc/.so/assets, 10 entries,
   no dex, exports present, 413 undefined symbols.
+
+## android31 (test branch)
+Fresh mobile design system in voxygen/src/ui/mobile.rs
+(viewport tiers, 4dp spacing, type ramp, chrome tokens,
+stack/row/grid solvers, diary geometry by allocation) —
+remade differently from the android branch responsive
+helpers, which are untouched. Code 31.

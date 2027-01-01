@@ -131,7 +131,7 @@ impl Widget for Gameplay<'_> {
             .parent(state.ids.window)
             .set(state.ids.window_r, ui);
         Scrollbar::y_axis(state.ids.window)
-            .thickness(if cfg!(target_os = "android") { 14.0 } else { 5.0 })
+            .thickness(crate::ui::mobile::scrollbar_size(5.0))
             .rgba(0.33, 0.33, 0.33, 1.0)
             .set(state.ids.window_scrollbar, ui);
 
@@ -147,7 +147,7 @@ impl Widget for Gameplay<'_> {
                 .get_msg("hud-settings-pan_sensitivity"),
         )
         .top_left_with_margins_on(state.ids.window, 10.0, 10.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.mouse_pan_label, ui);
@@ -171,7 +171,7 @@ impl Widget for Gameplay<'_> {
 
         Text::new(&format!("{}", display_pan))
             .right_from(state.ids.mouse_pan_slider, 8.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.mouse_pan_value, ui);
@@ -183,7 +183,7 @@ impl Widget for Gameplay<'_> {
                 .get_msg("hud-settings-zoom_sensitivity"),
         )
         .down_from(state.ids.mouse_pan_slider, 10.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.mouse_zoom_label, ui);
@@ -207,7 +207,7 @@ impl Widget for Gameplay<'_> {
 
         Text::new(&format!("{}", display_zoom))
             .right_from(state.ids.mouse_zoom_slider, 8.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.mouse_zoom_value, ui);
@@ -219,7 +219,7 @@ impl Widget for Gameplay<'_> {
                 .get_msg("hud-settings-camera_clamp_angle"),
         )
         .down_from(state.ids.mouse_zoom_slider, 10.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.camera_clamp_label, ui);
@@ -243,7 +243,7 @@ impl Widget for Gameplay<'_> {
 
         Text::new(&format!("{}", display_clamp))
             .right_from(state.ids.camera_clamp_slider, 8.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.camera_clamp_value, ui);
@@ -251,7 +251,7 @@ impl Widget for Gameplay<'_> {
         // Walking speed
         Text::new(&self.localized_strings.get_msg("hud-settings-walking_speed"))
             .down_from(state.ids.camera_clamp_slider, 10.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.walking_speed_label, ui);
@@ -275,7 +275,7 @@ impl Widget for Gameplay<'_> {
 
         Text::new(&format!("{:.2}", display_walking_speed))
             .right_from(state.ids.walking_speed_slider, 8.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.walking_speed_value, ui);
@@ -304,7 +304,7 @@ impl Widget for Gameplay<'_> {
                 .get_msg("hud-settings-invert_scroll_zoom"),
         )
         .right_from(state.ids.mouse_zoom_invert_button, 10.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .graphics_for(state.ids.mouse_zoom_invert_button)
         .color(TEXT_COLOR)
@@ -334,7 +334,7 @@ impl Widget for Gameplay<'_> {
                 .get_msg("hud-settings-invert_mouse_y_axis"),
         )
         .right_from(state.ids.mouse_y_invert_button, 10.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .graphics_for(state.ids.mouse_y_invert_button)
         .color(TEXT_COLOR)
@@ -364,7 +364,7 @@ impl Widget for Gameplay<'_> {
                 .get_msg("hud-settings-invert_controller_y_axis"),
         )
         .right_from(state.ids.controller_y_invert_button, 10.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .graphics_for(state.ids.controller_y_invert_button)
         .color(TEXT_COLOR)
@@ -394,7 +394,7 @@ impl Widget for Gameplay<'_> {
                 .get_msg("hud-settings-enable_mouse_smoothing"),
         )
         .right_from(state.ids.smooth_pan_toggle_button, 10.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .graphics_for(state.ids.smooth_pan_toggle_button)
         .color(TEXT_COLOR)
@@ -407,7 +407,7 @@ impl Widget for Gameplay<'_> {
                 .get_msg("hud-settings-free_look_behavior"),
         )
         .down_from(state.ids.mouse_zoom_invert_button, 10.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.free_look_behavior_text, ui);
@@ -445,7 +445,7 @@ impl Widget for Gameplay<'_> {
         )
         .down_from(state.ids.mouse_zoom_invert_button, 10.0)
         .right_from(state.ids.free_look_behavior_text, 150.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.auto_walk_behavior_text, ui);
@@ -474,7 +474,7 @@ impl Widget for Gameplay<'_> {
                 .get_msg("hud-settings-walking_speed_behavior"),
         )
         .down_from(state.ids.free_look_behavior_list, 10.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.walking_speed_behavior_text, ui);
@@ -504,7 +504,7 @@ impl Widget for Gameplay<'_> {
                 .get_msg("hud-settings-camera_clamp_behavior"),
         )
         .down_from(state.ids.auto_walk_behavior_list, 10.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.camera_clamp_behavior_text, ui);
@@ -553,7 +553,7 @@ impl Widget for Gameplay<'_> {
                 .get_msg("hud-settings-stop_auto_walk_on_input"),
         )
         .right_from(state.ids.stop_auto_walk_on_input_button, 10.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .graphics_for(state.ids.stop_auto_walk_on_input_button)
         .color(TEXT_COLOR)
@@ -579,7 +579,7 @@ impl Widget for Gameplay<'_> {
 
         Text::new(&self.localized_strings.get_msg("hud-settings-auto_camera"))
             .right_from(state.ids.auto_camera_button, 10.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .graphics_for(state.ids.auto_camera_button)
             .color(TEXT_COLOR)
@@ -603,7 +603,7 @@ impl Widget for Gameplay<'_> {
 
         Text::new(&self.localized_strings.get_msg("hud-settings-bow_zoom"))
             .right_from(state.ids.bow_zoom_button, 10.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .graphics_for(state.ids.bow_zoom_button)
             .color(TEXT_COLOR)
@@ -623,7 +623,7 @@ impl Widget for Gameplay<'_> {
                 .get_msg("hud-settings-zoom_lock_behavior"),
         )
         .down_from(state.ids.walking_speed_behavior_list, 10.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.zoom_lock_behavior_text, ui);
@@ -665,7 +665,7 @@ impl Widget for Gameplay<'_> {
 
         Text::new(&self.localized_strings.get_msg("hud-settings-zoom_lock"))
             .right_from(state.ids.zoom_lock_button, 10.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .graphics_for(state.ids.zoom_lock_button)
             .color(TEXT_COLOR)
@@ -695,7 +695,7 @@ impl Widget for Gameplay<'_> {
                 .get_msg("hud-settings-show_all_recipes"),
         )
         .right_from(state.ids.crafting_all_recipes_button, 10.0)
-        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
         .font_id(self.fonts.cyri.conrod_id)
         .graphics_for(state.ids.crafting_all_recipes_button)
         .color(TEXT_COLOR)
@@ -705,7 +705,7 @@ impl Widget for Gameplay<'_> {
         let display_aim_offset_x = self.global_state.settings.gameplay.aim_offset_x;
         Text::new(&self.localized_strings.get_msg("hud-settings-aim_offset_x"))
             .down_from(state.ids.zoom_lock_behavior_list, 10.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.aim_offset_x_label, ui);
@@ -729,7 +729,7 @@ impl Widget for Gameplay<'_> {
 
         Text::new(&format!("{:.2}", display_aim_offset_x))
             .right_from(state.ids.aim_offset_x_slider, 8.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.aim_offset_x_value, ui);
@@ -738,7 +738,7 @@ impl Widget for Gameplay<'_> {
         let display_aim_offset_y = self.global_state.settings.gameplay.aim_offset_y;
         Text::new(&self.localized_strings.get_msg("hud-settings-aim_offset_y"))
             .down_from(state.ids.aim_offset_x_slider, 10.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.aim_offset_y_label, ui);
@@ -762,7 +762,7 @@ impl Widget for Gameplay<'_> {
 
         Text::new(&format!("{:.2}", display_aim_offset_y))
             .right_from(state.ids.aim_offset_y_slider, 8.0)
-            .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .font_id(self.fonts.cyri.conrod_id)
             .color(TEXT_COLOR)
             .set(state.ids.aim_offset_y_value, ui);
@@ -778,7 +778,7 @@ impl Widget for Gameplay<'_> {
                     .localized_strings
                     .get_msg("hud-settings-reset_gameplay"),
             )
-            .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+            .label_font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
             .label_color(TEXT_COLOR)
             .label_font_id(self.fonts.cyri.conrod_id)
             .label_y(Relative::Scalar(2.0))

@@ -1067,9 +1067,9 @@ impl<'a> Skillbar<'a> {
                 5.0,
             )
         })
-        .title_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 18 } else { 15 }))
+        .title_font_size(self.fonts.cyri.scale(crate::ui::mobile::title_font(15)))
         .parent(ui.window)
-        .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
+        .desc_font_size(self.fonts.cyri.scale(crate::ui::mobile::body_font(12)))
         .font_id(self.fonts.cyri.conrod_id)
         .desc_text_color(TEXT_COLOR);
 
@@ -1099,7 +1099,7 @@ impl<'a> Skillbar<'a> {
         )
         .title_font_size(self.fonts.cyri.scale(20))
         .parent(ui.window)
-        .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
+        .desc_font_size(self.fonts.cyri.scale(crate::ui::mobile::body_font(12)))
         .font_id(self.fonts.cyri.conrod_id)
         .desc_text_color(TEXT_COLOR);
 

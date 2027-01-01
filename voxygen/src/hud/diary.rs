@@ -416,9 +416,9 @@ impl Widget for Diary<'_> {
                 5.0,
             )
         })
-        .title_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 18 } else { 15 }))
+        .title_font_size(self.fonts.cyri.scale(crate::ui::mobile::title_font(15)))
         .parent(ui.window)
-        .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
+        .desc_font_size(self.fonts.cyri.scale(crate::ui::mobile::body_font(12)))
         .font_id(self.fonts.cyri.conrod_id)
         .desc_text_color(TEXT_COLOR);
 
@@ -428,14 +428,13 @@ impl Widget for Diary<'_> {
         // Android23 window rule: alone = large like chat,
         // near-fullscreen; content centred inside, no overflow.
         let android = cfg!(target_os = "android");
-        let (frame_w, frame_h) = if android {
-            ((ui.win_w - 16.0).max(1.0), (ui.win_h - 16.0).max(1.0))
-        } else {
-            (1202.0, 886.0)
-        };
+        let [frame_w, frame_h] = crate::ui::mobile::frame_size(
+            [ui.win_w, ui.win_h],
+            [1202.0, 886.0],
+        );
         // Android30 layout system: one helper for nav/content/
         // book/XP geometry (dev-only diagnostics).
-        let diary = crate::ui::responsive::diary_layout(frame_w, frame_h);
+        let diary = crate::ui::mobile::diary_geometry(frame_w, frame_h);
         tracing::debug!(?diary, "diary layout (dev diagnostics)");
         let nav_btn = if android { diary.nav_button } else { 50.0 };
         Image::new(self.imgs.diary_bg)
@@ -459,7 +458,7 @@ impl Widget for Diary<'_> {
 
         // X-Button
         if Button::image(self.imgs.close_btn)
-            .w_h(if cfg!(target_os = "android") { 44.0 } else { 24.0 }, if cfg!(target_os = "android") { 44.0 } else { 25.0 })
+            .w_h(crate::ui::mobile::close_size(24.0), crate::ui::mobile::close_size(25.0))
             .hover_image(self.imgs.close_btn_hover)
             .press_image(self.imgs.close_btn_press)
             .top_right_with_margins_on(state.ids.frame, 0.0, 0.0)
@@ -742,7 +741,7 @@ impl Widget for Diary<'_> {
 
                 Text::new(&self.localized_strings.get_msg("hud-skill-set_as_exp_bar"))
                     .right_from(state.ids.active_bar_checkbox, 10.0)
-                    .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+                    .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
                     .font_id(self.fonts.cyri.conrod_id)
                     .graphics_for(state.ids.active_bar_checkbox)
                     .color(TEXT_COLOR)
@@ -757,7 +756,7 @@ impl Widget for Diary<'_> {
                     Text::new(&exp_txt)
                         .mid_top_with_margin_on(state.ids.exp_bar_frame, 47.0)
                         .font_id(self.fonts.cyri.conrod_id)
-                        .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+                        .font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
                         .color(TEXT_COLOR)
                         .graphics_for(state.ids.exp_bar_frame)
                         .set(state.ids.exp_bar_txt, ui);

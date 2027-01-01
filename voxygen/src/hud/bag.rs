@@ -73,11 +73,7 @@ fn bag_w(ui: &UiCell<'_>, split: usize) -> f64 {
     }
 }
 fn bag_h(ui: &UiCell<'_>) -> f64 {
-    if cfg!(target_os = "android") {
-        (ui.win_h - 16.0).max(1.0)
-    } else {
-        700.0
-    }
+    crate::ui::mobile::frame_size([ui.win_w, ui.win_h], [424.0, 700.0])[1]
 }
 fn grid_w(ui: &UiCell<'_>, split: usize) -> f64 {
     if cfg!(target_os = "android") {
@@ -108,20 +104,17 @@ fn bag_grid(compact_mode: bool, grid_width: f64, grid_height: f64) -> (usize, f6
         // (7 cols half, 6 trade third), slot >=88u (~44dp)
         // where the width allows. Capacity 36 = base bag;
         // larger inventories scroll.
-        let g = crate::ui::responsive::inventory_grid(
-            grid_width,
-            grid_height,
+        // android31 test branch: fresh mobile grid solver
+        // (target cell + touch floor), not the android
+        // branch's inventory_grid scoring.
+        let (columns, slot, rows) = crate::ui::mobile::grid(
+            [0.0, 0.0, grid_width, grid_height],
             36,
-            88.0,
-            150.0,
+            125.0,
+            crate::ui::mobile::space::SM,
         );
-        tracing::debug!(
-            columns = g.columns,
-            slot = g.slot,
-            rows = g.rows,
-            "inventory grid layout (dev diagnostics)"
-        );
-        (g.columns, g.spacing, g.slot)
+        tracing::debug!(columns, slot, rows, "mobile grid layout (dev diagnostics)");
+        (columns, crate::ui::mobile::space::SM, slot)
     }
     #[cfg(not(target_os = "android"))]
     {
@@ -462,7 +455,7 @@ impl<'a> InventoryScroller<'a> {
                 .set(state.ids.scrollbar_bg, ui);
             // Scrollbar
             Scrollbar::y_axis(state.ids.inv_alignment)
-                .thickness(if cfg!(target_os = "android") { 14.0 } else { 5.0 })
+                .thickness(crate::ui::mobile::scrollbar_size(5.0))
                 .h(123.0)
                 .color(UI_MAIN)
                 .middle_of(state.ids.scrollbar_bg)
@@ -476,7 +469,7 @@ impl<'a> InventoryScroller<'a> {
                 .set(state.ids.scrollbar_bg, ui);
             // Scrollbar
             Scrollbar::y_axis(state.ids.inv_alignment)
-                .thickness(if cfg!(target_os = "android") { 14.0 } else { 5.0 })
+                .thickness(crate::ui::mobile::scrollbar_size(5.0))
                 .h(542.0)
                 .color(UI_MAIN)
                 .middle_of(state.ids.scrollbar_bg)
@@ -493,7 +486,7 @@ impl<'a> InventoryScroller<'a> {
                 .set(state.ids.second_phase_scrollbar_bg, ui);
             // Left bag scrollbar
             Scrollbar::y_axis(state.ids.inv_alignment)
-                .thickness(if cfg!(target_os = "android") { 14.0 } else { 5.0 })
+                .thickness(crate::ui::mobile::scrollbar_size(5.0))
                 .h(384.0)
                 .color(UI_MAIN)
                 .middle_of(state.ids.second_phase_scrollbar_bg)
@@ -1237,8 +1230,8 @@ impl Widget for BagWindow<'_> {
             // Close button
             if Button::image(self.imgs.close_btn)
                 .w_h(
-                    if cfg!(target_os = "android") { 44.0 } else { 24.0 },
-                    if cfg!(target_os = "android") { 44.0 } else { 25.0 },
+                    crate::ui::mobile::close_size(24.0),
+                    crate::ui::mobile::close_size(25.0),
                 )
                 .hover_image(self.imgs.close_btn_hover)
                 .press_image(self.imgs.close_btn_press)
@@ -1359,9 +1352,9 @@ impl Widget for BagWindow<'_> {
                     5.0,
                 )
             })
-            .title_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 18 } else { 15 }))
+            .title_font_size(self.fonts.cyri.scale(crate::ui::mobile::title_font(15)))
             .parent(ui.window)
-            .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
+            .desc_font_size(self.fonts.cyri.scale(crate::ui::mobile::body_font(12)))
             .font_id(self.fonts.cyri.conrod_id)
             .desc_text_color(TEXT_COLOR);
 
@@ -1377,9 +1370,9 @@ impl Widget for BagWindow<'_> {
                     5.0,
                 )
             })
-            .title_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 18 } else { 15 }))
+            .title_font_size(self.fonts.cyri.scale(crate::ui::mobile::title_font(15)))
             .parent(ui.window)
-            .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
+            .desc_font_size(self.fonts.cyri.scale(crate::ui::mobile::body_font(12)))
             .font_id(self.fonts.cyri.conrod_id)
             .desc_text_color(TEXT_COLOR);
 
@@ -1412,7 +1405,7 @@ impl Widget for BagWindow<'_> {
             ))
             .parent(ui.window)
             .desc_font_size(self.fonts.cyri.scale(
-                if cfg!(target_os = "android") { 16 } else { 12 },
+                crate::ui::mobile::body_font(12),
             ))
             .font_id(self.fonts.cyri.conrod_id)
             .desc_text_color(TEXT_COLOR);
@@ -1708,7 +1701,7 @@ impl Widget for InventoryMenu<'_> {
                 .set(state.ids.scrollbar_bg, ui);
             // Scrollbar
             Scrollbar::y_axis(state.ids.inv_alignment)
-                .thickness(if cfg!(target_os = "android") { 14.0 } else { 6.0 })
+                .thickness(crate::ui::mobile::scrollbar_size(6.0))
                 .h(530.0)
                 .color(UI_MAIN)
                 .middle_of(state.ids.scrollbar_bg)

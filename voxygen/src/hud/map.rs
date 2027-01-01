@@ -295,9 +295,9 @@ impl Widget for Map<'_> {
                 5.0,
             )
         })
-        .title_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 18 } else { 15 }))
+        .title_font_size(self.fonts.cyri.scale(crate::ui::mobile::title_font(15)))
         .parent(ui.window)
-        .desc_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
+        .desc_font_size(self.fonts.cyri.scale(crate::ui::mobile::body_font(12)))
         .font_id(self.fonts.cyri.conrod_id)
         .desc_text_color(TEXT_COLOR);
         // Frame. Android: scale to fit the 720-unit UI height
@@ -308,11 +308,10 @@ impl Widget for Map<'_> {
         // near-fullscreen frame; questlog rail left, map fills
         // the rest, no overlap/overflow.
         let android = cfg!(target_os = "android");
-        let (frame_w, frame_h) = if android {
-            ((ui.win_w - 16.0).max(1.0), (ui.win_h - 16.0).max(1.0))
-        } else {
-            (1202.0, 886.0)
-        };
+        let [frame_w, frame_h] = crate::ui::mobile::frame_size(
+            [ui.win_w, ui.win_h],
+            [1202.0, 886.0],
+        );
         Image::new(self.imgs.map_bg)
             .w_h(frame_w, frame_h)
             .mid_top_with_margin_on(ui.window, if android { 8.0 } else { 5.0 })
@@ -514,8 +513,8 @@ impl Widget for Map<'_> {
         // X-Button
         if Button::image(self.imgs.close_btn)
             .w_h(
-                if cfg!(target_os = "android") { 44.0 } else { 24.0 },
-                if cfg!(target_os = "android") { 44.0 } else { 25.0 },
+                crate::ui::mobile::close_size(24.0),
+                crate::ui::mobile::close_size(25.0),
             )
             .hover_image(self.imgs.close_btn_hover)
             .press_image(self.imgs.close_btn_press)

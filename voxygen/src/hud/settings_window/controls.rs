@@ -132,7 +132,7 @@ impl Widget for Controls<'_> {
             .parent(state.ids.window)
             .set(state.ids.window_r, ui);
         Scrollbar::y_axis(state.ids.window)
-            .thickness(if cfg!(target_os = "android") { 14.0 } else { 5.0 })
+            .thickness(crate::ui::mobile::scrollbar_size(5.0))
             .rgba(0.33, 0.33, 0.33, 1.0)
             .set(state.ids.window_scrollbar, ui);
 
@@ -620,7 +620,7 @@ impl Widget for Controls<'_> {
                         .localized_strings
                         .get_msg("hud-settings-reset_keybinds"),
                 )
-                .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
+                .label_font_size(self.fonts.cyri.scale(crate::ui::mobile::label_font(14)))
                 .label_color(TEXT_COLOR)
                 .label_font_id(self.fonts.cyri.conrod_id)
                 .label_y(Relative::Scalar(2.0))

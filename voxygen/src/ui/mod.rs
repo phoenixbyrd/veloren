@@ -1,6 +1,7 @@
 mod cache;
 mod event;
 pub mod graphic;
+pub mod responsive;
 mod scale;
 mod widgets;
 #[macro_use]

@@ -399,7 +399,7 @@ impl Widget for Chat<'_> {
                 .color(TEXT_COLOR)
                 .set(state.ids.tab_label_text, ui);
 
-            Rectangle::fill([90.0, 20.0])
+            Rectangle::fill([if cfg!(target_os = "android") { 140.0 } else { 90.0 }, if cfg!(target_os = "android") { 40.0 } else { 20.0 }])
                 .right_from(state.ids.tab_label_text, 5.0)
                 .color(color::rgba(0.0, 0.0, 0.0, 0.7))
                 .set(state.ids.tab_label_bg, ui);
@@ -407,7 +407,7 @@ impl Widget for Chat<'_> {
             if let Some(label) = TextEdit::new(chat_tab.label.as_str())
                 .right_from(state.ids.tab_label_text, 10.0)
                 .y_relative_to(state.ids.tab_label_text, -3.0)
-                .w_h(75.0, 20.0)
+                .w_h(if cfg!(target_os = "android") { 125.0 } else { 75.0 }, if cfg!(target_os = "android") { 40.0 } else { 20.0 })
                 .font_id(self.fonts.cyri.conrod_id)
                 .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                 .color(TEXT_COLOR)

@@ -154,12 +154,23 @@ impl Screen {
         .center_x()
         .max_width(200);
 
-        let content = Column::with_children(vec![
-            title.into(),
-            list.into(),
-            new_button.into(),
-            back_button.into(),
-        ])
+        let content = (if cfg!(target_os = "android") {
+            Column::with_children(vec![
+                title.into(),
+                list.into(),
+                Row::with_children(vec![new_button.into(), back_button.into()])
+                    .spacing(12)
+                    .align_items(Align::Center)
+                    .into(),
+            ])
+        } else {
+            Column::with_children(vec![
+                title.into(),
+                list.into(),
+                new_button.into(),
+                back_button.into(),
+            ])
+        })
         .spacing(8)
         .width(Length::Fill)
         .height(Length::FillPortion(38))
@@ -171,10 +182,24 @@ impl Screen {
 
         let selection_menu = BackgroundContainer::new(
             CompoundGraphic::from_graphics(vec![
-                Graphic::image(imgs.banner_top, [138, 17], [0, 0]),
-                Graphic::rect(Rgba::new(0, 0, 0, 230), [130, 300], [4, 17]),
-                // TODO: use non image gradient
-                Graphic::gradient(Rgba::new(0, 0, 0, 230), Rgba::zero(), [130, 50], [4, 182]),
+                // Android23: wider panel, same element sizes —
+                // graphic aspect widened, contents unchanged.
+                Graphic::image(
+                    imgs.banner_top,
+                    if cfg!(target_os = "android") { [276, 17] } else { [138, 17] },
+                    [0, 0],
+                ),
+                Graphic::rect(
+                    Rgba::new(0, 0, 0, 230),
+                    if cfg!(target_os = "android") { [260, 300] } else { [130, 300] },
+                    [if cfg!(target_os = "android") { 8 } else { 4 }, 17],
+                ),
+                Graphic::gradient(
+                    Rgba::new(0, 0, 0, 230),
+                    Rgba::zero(),
+                    if cfg!(target_os = "android") { [260, 50] } else { [130, 50] },
+                    [if cfg!(target_os = "android") { 8 } else { 4 }, 182],
+                ),
             ])
             .fix_aspect_ratio()
             .height(Length::Fill)
@@ -588,10 +613,22 @@ impl Screen {
 
             let opts_menu = BackgroundContainer::new(
                 CompoundGraphic::from_graphics(vec![
-                    Graphic::image(imgs.banner_top, [138, 17], [0, 0]),
-                    Graphic::rect(Rgba::new(0, 0, 0, 230), [130, 300], [4, 17]),
-                    // TODO: use non image gradient
-                    Graphic::gradient(Rgba::new(0, 0, 0, 230), Rgba::zero(), [130, 50], [4, 182]),
+                    Graphic::image(
+                        imgs.banner_top,
+                        if cfg!(target_os = "android") { [276, 17] } else { [138, 17] },
+                        [0, 0],
+                    ),
+                    Graphic::rect(
+                        Rgba::new(0, 0, 0, 230),
+                        if cfg!(target_os = "android") { [260, 300] } else { [130, 300] },
+                        [if cfg!(target_os = "android") { 8 } else { 4 }, 17],
+                    ),
+                    Graphic::gradient(
+                        Rgba::new(0, 0, 0, 230),
+                        Rgba::zero(),
+                        if cfg!(target_os = "android") { [260, 50] } else { [130, 50] },
+                        [if cfg!(target_os = "android") { 8 } else { 4 }, 182],
+                    ),
                 ])
                 .fix_aspect_ratio()
                 .height(Length::Fill)
@@ -603,9 +640,28 @@ impl Screen {
             items.push(opts_menu.into());
         }
 
-        let all = Row::with_children(items)
+        // Android (James android14): original panel sizes,
+        // arranged side by side and centred as a group instead
+        // of hugging the left edge with empty screen right.
+        // Each panel is ~271u wide at 720u height (138:367
+        // banner aspect); two panels = 560u group.
+        let all: Element<'_, Message> = if cfg!(target_os = "android") {
+            let group_w = if items.len() > 1 { 1100 } else { 550 };
+            Container::new(
+                Row::with_children(items)
+                    .height(Length::Fill)
+                    .width(Length::Units(group_w)),
+            )
+            .width(Length::Fill)
             .height(Length::Fill)
-            .width(Length::Fill);
+            .center_x()
+            .into()
+        } else {
+            Row::with_children(items)
+                .height(Length::Fill)
+                .width(Length::Fill)
+                .into()
+        };
 
         if let Some(confirmation) = self.confirmation.as_ref() {
             const FILL_FRAC_ONE: f32 = 0.77;
@@ -675,10 +731,10 @@ impl Screen {
                     .into()
             } else {
                 self.confirmation = None;
-                all.into()
+                all
             }
         } else {
-            all.into()
+            all
         }
     }
 

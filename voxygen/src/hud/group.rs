@@ -232,8 +232,15 @@ impl Widget for Group<'_> {
         // broken
         if self.show.group_menu || open_invite.is_some() {
             // Frame
-            Rectangle::fill_with([220.0, 140.0], Color::Rgba(0.0, 0.0, 0.0, 0.8))
-                .bottom_left_with_margins_on(ui.window, 108.0, 490.0)
+            Rectangle::fill_with(
+                if cfg!(target_os = "android") { [520.0_f64.min((ui.win_w - 32.0).max(1.0)), 320.0_f64.min((ui.win_h - 32.0).max(1.0))] } else { [220.0, 140.0] },
+                Color::Rgba(0.0, 0.0, 0.0, 0.8),
+            )
+            .bottom_left_with_margins_on(
+                ui.window,
+                if cfg!(target_os = "android") { 120.0 } else { 108.0 },
+                if cfg!(target_os = "android") { 16.0 } else { 490.0 },
+            )
                 .crop_kids()
                 .set(state.ids.bg, ui);
         }

@@ -26,6 +26,15 @@ use strum::{EnumIter, IntoEnumIterator};
 widget_ids! {
     struct Ids {
         frame,
+        panel_fill,
+        panel_top,
+        panel_bottom,
+        panel_left,
+        panel_right,
+        panel_tl,
+        panel_tr,
+        panel_bl,
+        panel_br,
         settings_bg,
         tabs_align,
         icon,
@@ -45,6 +54,15 @@ widget_ids! {
         accessibility,
     }
 }
+
+/// Android21 fullscreen settings (James): frame fills the
+/// screen inside a safe margin, close X top-right. The HUD
+/// publishes the X rect from these constants for the touch
+/// layer (same pattern as chat X, android15), so the visual
+/// and hit-test cannot drift. Margin is from screen edge.
+pub const ANDROID_SETTINGS_CLOSE_MARGIN: f64 = 24.0;
+pub const ANDROID_SETTINGS_CLOSE_SIZE: f64 = 64.0;
+const ANDROID_SETTINGS_FRAME_MARGIN: f64 = 16.0;
 
 const RESET_BUTTONS_HEIGHT: f64 = 34.0;
 const RESET_BUTTONS_WIDTH: f64 = 155.0;
@@ -164,32 +182,84 @@ impl Widget for SettingsWindow<'_> {
         let widget::UpdateArgs { state, ui, .. } = args;
 
         let mut events = Vec::new();
-        let tab_font_scale = 18;
+        let android = cfg!(target_os = "android");
+        let tab_font_scale = if android { 20 } else { 18 };
+
+        // Android21: fullscreen frame (safe margin), tabs rail
+        // left, content fills the rest below the title row.
+        // Content widgets keep their own font sizes (readable,
+        // not exploded) and scroll_kids vertically; swipe
+        // scroll is injected as wheel by the touch layer.
+        let (frame_w, frame_h) = if android {
+            (
+                (ui.win_w - ANDROID_SETTINGS_FRAME_MARGIN * 2.0).max(400.0),
+                (ui.win_h - ANDROID_SETTINGS_FRAME_MARGIN * 2.0).max(300.0),
+            )
+        } else {
+            (1052.0, 886.0)
+        };
+        // Android22: the frame texture's inner divider sits at
+        // ~25% of the stretched frame width; the tab rail must
+        // span that divider or content crosses it (James's
+        // screenshot). Rail = 25% of frame, content starts
+        // 24u right of the rail, entirely in the right area.
+        let tabs_w = if android {
+            (frame_w * 0.25).clamp(280.0, 400.0)
+        } else {
+            232.0
+        };
+        let content_top = if android { 76.0 } else { 46.0 };
+        let content_h = (frame_h - content_top - 12.0).max(120.0);
 
         // Frame
         Image::new(self.imgs.settings_bg)
-            .w_h(1052.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 }, 886.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 })
-            .mid_top_with_margin_on(ui.window, 5.0)
+            .w_h(frame_w, frame_h)
+            .mid_top_with_margin_on(
+                ui.window,
+                if android {
+                    ANDROID_SETTINGS_FRAME_MARGIN
+                } else {
+                    5.0
+                },
+            )
             .color(Some(UI_MAIN))
             .set(state.ids.settings_bg, ui);
 
         Image::new(self.imgs.settings_frame)
-            .w_h(1052.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 }, 886.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 })
+            .w_h(frame_w, frame_h)
             .middle_of(state.ids.settings_bg)
             .color(Some(UI_HIGHLIGHT_0))
             .set(state.ids.frame, ui);
 
+
         // Content Alignment
-        Rectangle::fill_with([814.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 }, 834.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 }], color::TRANSPARENT)
-            .top_right_with_margins_on(state.ids.frame, 46.0, 2.0)
-            .set(state.ids.settings_content_align, ui);
+        Rectangle::fill_with(
+            [
+                if android {
+                    (frame_w - tabs_w - 36.0).max(200.0)
+                } else {
+                    814.0
+                },
+                if android { content_h } else { 834.0 },
+            ],
+            color::TRANSPARENT,
+        )
+        .top_right_with_margins_on(state.ids.frame, content_top, 12.0)
+        .set(state.ids.settings_content_align, ui);
 
         // Tabs Content Alignment
-        Rectangle::fill_with([232.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 }, 814.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 }], color::TRANSPARENT)
-            .top_left_with_margins_on(state.ids.frame, 44.0, 2.0)
-            .scroll_kids()
-            .scroll_kids_vertically()
-            .set(state.ids.tabs_align, ui);
+        Rectangle::fill_with(
+            [tabs_w, if android { content_h } else { 814.0 }],
+            color::TRANSPARENT,
+        )
+        .top_left_with_margins_on(
+            state.ids.frame,
+            if android { content_top } else { 44.0 },
+            12.0,
+        )
+        .scroll_kids()
+        .scroll_kids_vertically()
+        .set(state.ids.tabs_align, ui);
 
         // Icon
         Image::new(self.imgs.settings)
@@ -210,10 +280,35 @@ impl Widget for SettingsWindow<'_> {
 
         // X-Button
         if Button::image(self.imgs.close_btn)
-            .w_h(if cfg!(target_os = "android") { 44.0 } else { 24.0 }, if cfg!(target_os = "android") { 44.0 } else { 25.0 })
+            .w_h(
+                if android {
+                    ANDROID_SETTINGS_CLOSE_SIZE
+                } else {
+                    24.0
+                },
+                if android {
+                    ANDROID_SETTINGS_CLOSE_SIZE
+                } else {
+                    25.0
+                },
+            )
             .hover_image(self.imgs.close_btn_hover)
             .press_image(self.imgs.close_btn_press)
-            .top_right_with_margins_on(state.ids.frame, 0.0, 0.0)
+            .top_right_with_margins_on(
+                state.ids.frame,
+                if android {
+                    ANDROID_SETTINGS_CLOSE_MARGIN
+                        - ANDROID_SETTINGS_FRAME_MARGIN
+                } else {
+                    0.0
+                },
+                if android {
+                    ANDROID_SETTINGS_CLOSE_MARGIN
+                        - ANDROID_SETTINGS_FRAME_MARGIN
+                } else {
+                    0.0
+                },
+            )
             .set(state.ids.settings_close, ui)
             .was_clicked()
         {
@@ -236,7 +331,10 @@ impl Widget for SettingsWindow<'_> {
             } else {
                 self.imgs.nothing
             })
-            .w_h(if cfg!(target_os = "android") { 183.0 } else { 230.0 }, 48.0)
+            .w_h(
+                if android { tabs_w - 32.0 } else { 230.0 },
+                if android { 56.0 } else { 48.0 },
+            )
             .hover_image(self.imgs.selection_hover)
             .press_image(self.imgs.selection_press)
             .image_color(color::rgba(1.0, 0.82, 0.27, 1.0))
@@ -246,7 +344,10 @@ impl Widget for SettingsWindow<'_> {
             .label_color(TEXT_COLOR);
 
             button = if i == 0 {
-                button.mid_top_with_margin_on(state.ids.tabs_align, 28.0)
+                button.mid_top_with_margin_on(
+                    state.ids.tabs_align,
+                    if android { 4.0 } else { 28.0 },
+                )
             } else {
                 button.down_from(state.ids.tabs[i - 1], 0.0)
             };

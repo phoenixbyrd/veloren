@@ -172,6 +172,14 @@ pub enum Interface {
     PauseMenuOverlayOpacity(f32),
 
     UiScale(ScaleChange),
+    // Android responsive UI (android28)
+    AndroidUiScale(f32),
+    AndroidHudScale(f32),
+    AndroidTextScale(f32),
+    AndroidTouchScale(f32),
+    AndroidTouchOpacity(f32),
+    AndroidLeftHanded(bool),
+    AndroidTouchOffset(f32),
     //Minimap
     MinimapShow(bool),
     MinimapFaceNorth(bool),
@@ -860,13 +868,37 @@ impl SettingsChange {
                         // Update Current Scaling Mode
                         session_state
                             .hud
-                            .set_scaling_mode(settings.interface.ui_scale);
+                            .set_scaling_mode(settings.interface.effective_ui_scale());
                     },
                     Interface::RowBackgroundOpacity(opacity) => {
                         settings.interface.row_background_opacity = opacity;
                     },
                     Interface::PauseMenuOverlayOpacity(opacity) => {
                         settings.interface.pause_menu_overlay_opacity = opacity;
+                    },
+                    Interface::AndroidUiScale(v) => {
+                        settings.interface.android_ui_scale = v.clamp(0.8, 1.25);
+                        session_state
+                            .hud
+                            .set_scaling_mode(settings.interface.effective_ui_scale());
+                    },
+                    Interface::AndroidHudScale(v) => {
+                        settings.interface.android_hud_scale = v.clamp(0.8, 1.25);
+                    },
+                    Interface::AndroidTextScale(v) => {
+                        settings.interface.android_text_scale = v.clamp(0.85, 1.3);
+                    },
+                    Interface::AndroidTouchScale(v) => {
+                        settings.interface.android_touch_scale = v.clamp(0.8, 1.4);
+                    },
+                    Interface::AndroidTouchOpacity(v) => {
+                        settings.interface.android_touch_opacity = v.clamp(0.3, 1.0);
+                    },
+                    Interface::AndroidLeftHanded(v) => {
+                        settings.interface.android_left_handed = v;
+                    },
+                    Interface::AndroidTouchOffset(v) => {
+                        settings.interface.android_touch_offset_dp = v.clamp(0.0, 48.0);
                     },
                 }
             },

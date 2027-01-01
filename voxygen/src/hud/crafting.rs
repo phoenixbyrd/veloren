@@ -407,14 +407,25 @@ impl Widget for Crafting<'_> {
         .font_id(self.fonts.cyri.conrod_id)
         .desc_text_color(TEXT_COLOR);
 
-        let mut crafting_pos = self.global_state.settings.hud_position.crafting;
-        if cfg!(target_os = "android") { crafting_pos.y = crafting_pos.y.min(250.0); } // fit 720 UI, close visible
-        let crafting_window_size = Vec2::new(470.0, 460.0);
+        let crafting_pos = self.global_state.settings.hud_position.crafting;
+        // Android22 (James): crafting takes the left half of the
+        // screen, full height minus margins; inventory the right
+        // half. Saved drag position ignored on Android.
+        let android = cfg!(target_os = "android");
+        let crafting_window_size = if android {
+            Vec2::new((ui.win_w / 2.0 - 16.0).clamp(1.0, (ui.win_w - 16.0).max(1.0)), (ui.win_h - 16.0).max(1.0))
+        } else {
+            Vec2::new(470.0, 460.0)
+        };
 
         // Window
-        Image::new(self.imgs.crafting_window)
-            .bottom_right_with_margins_on(ui.window, crafting_pos.y, crafting_pos.x)
-            .color(Some(UI_MAIN))
+        let window_img = Image::new(self.imgs.crafting_window).color(Some(UI_MAIN));
+        let window_img = if android {
+            window_img.bottom_left_with_margins_on(ui.window, 8.0, 8.0)
+        } else {
+            window_img.bottom_right_with_margins_on(ui.window, crafting_pos.y, crafting_pos.x)
+        };
+        window_img
             .w_h(crafting_window_size.x, crafting_window_size.y)
             .set(state.ids.window, ui);
 
@@ -452,12 +463,26 @@ impl Widget for Crafting<'_> {
             .set(state.ids.title_main, ui);
 
         // Alignment
-        Rectangle::fill_with([184.0, 380.0], color::TRANSPARENT)
-            .top_left_with_margins_on(state.ids.window_frame, 72.0, 5.0)
+        // Android23 (James's window rule): panes sized to content
+        // inside the half, no overlap/overflow. Category column
+        // 8..64, recipes 72..432 (360 wide, text wraps inside),
+        // ingredients 440..756 (316 wide): 72+360+8+316+8 = 764.
+        let (rec_w, rec_h, rec_x) = if android {
+            (360.0, crafting_window_size.y - 128.0, 72.0)
+        } else {
+            (184.0, 380.0, 5.0)
+        };
+        let (ing_w, ing_h) = if android {
+            (316.0, crafting_window_size.y - 120.0)
+        } else {
+            (274.0, 340.0)
+        };
+        Rectangle::fill_with([rec_w, rec_h], color::TRANSPARENT)
+            .top_left_with_margins_on(state.ids.window_frame, if android { 104.0 } else { 72.0 }, rec_x)
             .scroll_kids_vertically()
             .set(state.ids.align_rec, ui);
-        Rectangle::fill_with([274.0, 340.0], color::TRANSPARENT)
-            .top_right_with_margins_on(state.ids.window, 72.0, 5.0)
+        Rectangle::fill_with([ing_w, ing_h], color::TRANSPARENT)
+            .top_right_with_margins_on(state.ids.window, 72.0, if android { 8.0 } else { 5.0 })
             .scroll_kids_vertically()
             .set(state.ids.align_ing, ui);
 
@@ -494,10 +519,14 @@ impl Widget for Crafting<'_> {
             let tab_img = crafting_tab.img_id(self.imgs);
             // Button Background
             let mut bg = Image::new(self.imgs.pixel)
-                .w_h(40.0, 30.0)
+                .w_h(if android { 56.0 } else { 40.0 }, if android { 48.0 } else { 30.0 })
                 .color(Some(UI_MAIN));
             if i == 0 {
-                bg = bg.top_left_with_margins_on(state.ids.window_frame, 50.0, -40.0)
+                bg = bg.top_left_with_margins_on(
+                    state.ids.window_frame,
+                    if android { 64.0 } else { 50.0 },
+                    if android { 8.0 } else { -40.0 },
+                )
             } else {
                 bg = bg.down_from(state.ids.category_bgs[i - 1], 0.0)
             };
@@ -535,7 +564,7 @@ impl Widget for Crafting<'_> {
             // Tab images
             Image::new(tab_img)
                 .middle_of(state.ids.category_tabs[i])
-                .w_h(20.0, 20.0)
+                .w_h(if android { 28.0 } else { 20.0 }, if android { 28.0 } else { 20.0 })
                 .graphics_for(state.ids.category_tabs[i])
                 .set(state.ids.category_imgs[i], ui);
         }
@@ -836,7 +865,7 @@ impl Widget for Crafting<'_> {
                     button.down_from(state.ids.recipe_list_btns[i - 1], 5.0)
                 }
             })
-            .w(171.0)
+            .w(if cfg!(target_os = "android") { 346.0 } else { 171.0 })
             .hover_image(self.imgs.selection_hover)
             .press_image(self.imgs.selection_press)
             .image_color(color::rgba(1.0, 0.82, 0.27, 1.0));
@@ -854,6 +883,9 @@ impl Widget for Crafting<'_> {
                     &title
                 };
 
+            // Android23: left-justified, wrapped inside the button
+            // (centred text overflowed the pane edge in James's
+            // screenshot). 40u left inset clears the station icon.
             let text = Text::new(recipe_name)
                 .color(if is_craftable {
                     TEXT_COLOR
@@ -862,16 +894,29 @@ impl Widget for Crafting<'_> {
                 })
                 .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 16 } else { 12 }))
                 .font_id(self.fonts.cyri.conrod_id)
-                .w(163.0)
-                .mid_top_with_margin_on(state.ids.recipe_list_btns[i], 3.0)
+                .w(if cfg!(target_os = "android") { 298.0 } else { 163.0 })
+                .wrap_by_word()
+                .and(|text| {
+                    if cfg!(target_os = "android") {
+                        text.top_left_with_margins_on(state.ids.recipe_list_btns[i], 6.0, 40.0)
+                    } else {
+                        text.mid_top_with_margin_on(state.ids.recipe_list_btns[i], 3.0)
+                    }
+                })
                 .graphics_for(state.ids.recipe_list_btns[i])
-                .center_justify();
+                .and(|text| {
+                    if cfg!(target_os = "android") {
+                        text.left_justify()
+                    } else {
+                        text.center_justify()
+                    }
+                });
 
             let text_height = match text.get_y_dimension(ui) {
                 Dimension::Absolute(y) => y,
                 _ => 0.0,
             };
-            let button_height = (text_height + 7.0).max(20.0);
+            let button_height = (text_height + 7.0).max(if cfg!(target_os = "android") { 36.0 } else { 20.0 });
 
             if button
                 .h(button_height)
@@ -2295,7 +2340,7 @@ impl Widget for Crafting<'_> {
         // Search / Title Recipes
         if let Some(key) = &self.show.crafting_fields.crafting_search_key {
             if Button::image(self.imgs.close_btn)
-                .top_left_with_margins_on(state.ids.align_rec, -20.0, 5.0)
+                .top_left_with_margins_on(state.ids.align_rec, if cfg!(target_os = "android") { -48.0 } else { -20.0 }, 5.0)
                 .w_h(14.0, 14.0)
                 .hover_image(self.imgs.close_btn_hover)
                 .press_image(self.imgs.close_btn_press)
@@ -2305,7 +2350,7 @@ impl Widget for Crafting<'_> {
             {
                 events.push(Event::SearchRecipe(None));
             }
-            Rectangle::fill([162.0, 20.0])
+            Rectangle::fill([162.0, if cfg!(target_os = "android") { 40.0 } else { 20.0 }])
                 .top_left_with_margins_on(state.ids.btn_close_search, -2.0, 16.0)
                 .hsla(0.0, 0.0, 0.0, 0.7)
                 .depth(1.0)
@@ -2313,7 +2358,7 @@ impl Widget for Crafting<'_> {
                 .set(state.ids.input_bg_search, ui);
             if let Some(string) = TextEdit::new(key.as_str())
                 .top_left_with_margins_on(state.ids.btn_close_search, -2.0, 18.0)
-                .w_h(138.0, 20.0)
+                .w_h(138.0, if cfg!(target_os = "android") { 40.0 } else { 20.0 })
                 .font_id(self.fonts.cyri.conrod_id)
                 .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                 .color(TEXT_COLOR)
@@ -2324,14 +2369,14 @@ impl Widget for Crafting<'_> {
             }
         } else {
             Text::new(&self.localized_strings.get_msg("hud-crafting-recipes"))
-                .mid_top_with_margin_on(state.ids.align_rec, -22.0)
+                .mid_top_with_margin_on(state.ids.align_rec, if cfg!(target_os = "android") { -40.0 } else { -22.0 })
                 .font_id(self.fonts.cyri.conrod_id)
                 .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                 .color(TEXT_COLOR)
                 .parent(state.ids.window)
                 .set(state.ids.title_rec, ui);
             Rectangle::fill_with([148.0, 20.0], color::TRANSPARENT)
-                .top_left_with_margins_on(state.ids.window, 52.0, 26.0)
+                .top_left_with_margins_on(state.ids.window, 52.0, if cfg!(target_os = "android") { 84.0 } else { 26.0 })
                 .graphics_for(state.ids.btn_open_search)
                 .set(state.ids.input_overlay_search, ui);
             let (eye, eye_hover, eye_press, tooltip_key) =
@@ -2352,7 +2397,7 @@ impl Widget for Crafting<'_> {
                 };
 
             if Button::image(eye)
-                .top_left_with_margins_on(state.ids.align_rec, -21.0, 5.0)
+                .top_left_with_margins_on(state.ids.align_rec, if cfg!(target_os = "android") { -48.0 } else { -21.0 }, 5.0)
                 .w_h(if cfg!(target_os = "android") { 40.0 } else { 16.0 }, if cfg!(target_os = "android") { 40.0 } else { 16.0 })
                 .hover_image(eye_hover)
                 .press_image(eye_press)
@@ -2395,11 +2440,12 @@ impl Widget for Crafting<'_> {
             .rgba(0.66, 0.66, 0.66, 1.0)
             .set(state.ids.scrollbar_ing, ui);
 
-        if self
-            .global_state
-            .settings
-            .interface
-            .toggle_draggable_windows
+        if !android
+            && self
+                .global_state
+                .settings
+                .interface
+                .toggle_draggable_windows
         {
             // Draggable area
             let draggable_dim = [crafting_window_size.x, 48.0];

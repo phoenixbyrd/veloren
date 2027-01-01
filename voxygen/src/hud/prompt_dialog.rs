@@ -94,14 +94,15 @@ impl Widget for PromptDialog<'_> {
             .map_or_else(|| "".into(), |key| key.display_string());
 
         // Window
+        let pw = if cfg!(target_os = "android") { (ui.win_w * 0.62).clamp(1.0, (ui.win_w - 16.0).max(1.0)) } else { 276.0 }; // Android23: large like chat
         Image::new(self.imgs.prompt_top)
-            .w_h(276.0, 24.0)
-            .mid_top_with_margin_on(ui.window, 100.0)
+            .w_h(pw, 24.0)
+            .mid_top_with_margin_on(ui.window, if cfg!(target_os = "android") { 120.0 } else { 100.0 })
             .color(Some(UI_HIGHLIGHT_0))
             .set(state.ids.top, ui);
         if !self.prompt_dialog_settings.message.is_empty() {
             Image::new(self.imgs.prompt_mid)
-                .w(276.0)
+                .w(pw)
                 .h_of(state.ids.prompt_txt) // height relative to content, max height 150
                 .down_from(state.ids.top, 0.0)
                 .color(Some(UI_HIGHLIGHT_0))
@@ -109,7 +110,7 @@ impl Widget for PromptDialog<'_> {
                 .set(state.ids.mid, ui);
         }
         Image::new(self.imgs.prompt_bot)
-            .w_h(276.0, 35.0)
+            .w_h(pw, if cfg!(target_os = "android") { 80.0 } else { 35.0 })
             .down_from(state.ids.mid, 0.0)
             .color(Some(UI_HIGHLIGHT_0))
             .set(state.ids.bot, ui);
@@ -189,7 +190,7 @@ impl Widget for PromptDialog<'_> {
             .font_id(self.fonts.cyri.conrod_id)
             .font_size(self.fonts.cyri.scale(18))
             .color(TEXT_COLOR)
-            .w(260.0) // Text stays within frame
+            .w(pw - 16.0) // Text stays within frame
             .set(state.ids.prompt_txt, ui);
 
         event

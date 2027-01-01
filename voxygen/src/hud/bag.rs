@@ -53,38 +53,84 @@ use vek::{Vec2, approx::AbsDiffEq};
 /// slots (160px, ~46dp at dp 3.5) with 6.4 spacing filling a
 /// 512-unit grid; panel height stays 700 with margins clamped so
 /// it fits the 720-unit screen instead of clipping at the top.
-#[cfg(target_os = "android")]
-const BAG_W: f64 = 560.0;
-#[cfg(not(target_os = "android"))]
-const BAG_W: f64 = 424.0;
-#[cfg(target_os = "android")]
-const GRID_W: f64 = 512.0;
-#[cfg(not(target_os = "android"))]
-const GRID_W: f64 = 376.0;
+/// Android22 (James): inventory takes the right half of the
+/// screen (crafting the left half), full height minus margins.
+/// At 1560x720 UI units that is 764x704; grid 700 wide with
+/// 6 columns of 110-unit slots. Alone it is still the right
+/// half; the other (left) bag mirrors it in trade/loot.
+/// Android23 window rule (James): multiple windows split the
+/// screen evenly (2 = halves, 3 = thirds); a window by itself
+/// is large like the chat window (near-fullscreen).
+fn bag_w(ui: &UiCell<'_>, split: usize) -> f64 {
+    if cfg!(target_os = "android") {
+        match split {
+            3 => ((ui.win_w - 32.0) / 3.0).clamp(1.0, (ui.win_w - 16.0).max(1.0)),
+            2 => (ui.win_w / 2.0 - 16.0).clamp(1.0, (ui.win_w - 16.0).max(1.0)),
+            _ => (ui.win_w - 16.0).max(1.0),
+        }
+    } else {
+        424.0
+    }
+}
+fn bag_h(ui: &UiCell<'_>) -> f64 {
+    if cfg!(target_os = "android") {
+        (ui.win_h - 16.0).max(1.0)
+    } else {
+        700.0
+    }
+}
+fn grid_w(ui: &UiCell<'_>, split: usize) -> f64 {
+    if cfg!(target_os = "android") {
+        bag_w(ui, split) - 64.0
+    } else {
+        376.0
+    }
+}
+/// How many windows share the screen with this bag.
+fn bag_split(show: &Show) -> usize {
+    if show.trade {
+        3
+    } else if show.crafting || show.social || show.bag_menu_split {
+        2
+    } else {
+        1
+    }
+}
 
 /// (columns, spacing, slot_size) for the bag slot grids. Android
 /// ignores the compact-slots setting: finger-sized always.
-fn bag_grid(compact_mode: bool) -> (usize, f64, f64) {
+fn bag_grid(compact_mode: bool, grid_width: f64) -> (usize, f64, f64) {
     #[cfg(target_os = "android")]
     {
         let _ = compact_mode;
-        (6, 6.4, 80.0)
+        // Slot stays ~110u: 6 cols in a half, 12 alone full-width,
+        // 6 smaller (~67u) in a trade third.
+        // Android25: alone (full width) 10 cols x 4 rows of
+        // ~141u slots fills the window height; 12 cols left a
+        // huge empty bottom (James screenshot).
+        let columns = if grid_width > 900.0 { 10 } else { 6 };
+        let spacing = 8.0;
+        let slot = ((grid_width - spacing * (columns - 1) as f64) / columns as f64).max(48.0);
+        (columns, spacing, slot)
     }
     #[cfg(not(target_os = "android"))]
-    if compact_mode {
-        (9, 2.0, 40.0)
-    } else {
-        (6, 5.8, 57.8)
+    {
+        let _ = grid_width;
+        if compact_mode {
+            (9, 2.0, 40.0)
+        } else {
+            (6, 5.8, 57.8)
+        }
     }
 }
 
 /// Clamp bag window margins on Android so the 700-tall panel fits
 /// the 720-unit UI (desktop default bottom margin 70 clipped the
 /// title/close button off the top of the phone screen).
-fn bag_margins(pos: Vec2<f64>) -> Vec2<f64> {
+fn bag_margins(#[allow(unused_variables)] pos: Vec2<f64>) -> Vec2<f64> {
     #[cfg(target_os = "android")]
     {
-        Vec2::new(pos.x.clamp(0.0, 10.0), pos.y.clamp(0.0, 10.0))
+        Vec2::new(8.0, 8.0)
     }
     #[cfg(not(target_os = "android"))]
     {
@@ -243,8 +289,10 @@ impl<'a> InventoryScroller<'a> {
             self.imgs.inv_bg_armor
         })
         .w_h(
-            BAG_W,
-            if self.show_bag_inv && !self.on_right {
+            bag_w(ui, 3),
+            if cfg!(target_os = "android") {
+                bag_h(ui)
+            } else if self.show_bag_inv && !self.on_right {
                 548.0
             } else {
                 708.0
@@ -265,8 +313,10 @@ impl<'a> InventoryScroller<'a> {
             self.imgs.inv_frame
         })
         .w_h(
-            BAG_W,
-            if self.show_bag_inv && !self.on_right {
+            bag_w(ui, 3),
+            if cfg!(target_os = "android") {
+                bag_h(ui)
+            } else if self.show_bag_inv && !self.on_right {
                 548.0
             } else {
                 708.0
@@ -326,7 +376,7 @@ impl<'a> InventoryScroller<'a> {
             }
         }
 
-        let grid_width = GRID_W;
+        let grid_width = grid_w(ui, 3);
         let grid_height = if self.show_bag_inv && !self.on_right {
             450.0 // This for the left bag
         } else if self.show_bag_inv && self.on_right {
@@ -352,7 +402,7 @@ impl<'a> InventoryScroller<'a> {
             .settings
             .interface
             .toggle_compact_item_slots;
-        let (columns, spacing, slot_size) = bag_grid(compact_mode);
+        let (columns, spacing, slot_size) = bag_grid(compact_mode, grid_width);
 
         // Bag Slots
         for event in SlotGrid::new(
@@ -1115,7 +1165,8 @@ impl Widget for BagWindow<'_> {
         let bg_frame_img = self.imgs.player_inv_frame_bag;
 
         let bag_pos = &bag_margins(*bag_pos);
-        let mut bg = Image::new(bg_img).w_h(BAG_W, 700.0).color(Some(UI_MAIN));
+        let split = if self.is_player { bag_split(self.show) } else { 3 };
+        let mut bg = Image::new(bg_img).w_h(bag_w(ui, split), bag_h(ui)).color(Some(UI_MAIN));
         if self.is_player && is_primary {
             bg = bg.bottom_right_with_margins_on(ui.window, bag_pos.y, bag_pos.x);
         } else if !self.is_player {
@@ -1133,7 +1184,7 @@ impl Widget for BagWindow<'_> {
         bg.set(self.bg_ids.bg, ui);
 
         Image::new(bg_frame_img)
-            .w_h(BAG_W, 700.0)
+            .w_h(bag_w(ui, split), bag_h(ui))
             .middle_of(self.bg_ids.bg)
             .color(Some(UI_HIGHLIGHT_0))
             .set(self.bg_ids.bg_frame, ui);
@@ -1419,6 +1470,7 @@ impl Widget for BagWindow<'_> {
                     )
                     .expanded_window(self.show.bag_menu_split)
                     .trading(self.show.trade)
+                    .split(bag_split(self.show))
                     .set(state.ids.inventory_tab_content, ui)
                     {
                         match event {
@@ -1494,6 +1546,7 @@ pub struct InventoryMenu<'a> {
     filter: TabFilters,
     expanded_window: bool,
     trading: bool,
+    split: usize,
 }
 
 impl<'a> InventoryMenu<'a> {
@@ -1501,6 +1554,7 @@ impl<'a> InventoryMenu<'a> {
         pub filter { filter = TabFilters }
         pub expanded_window { expanded_window = bool }
         pub trading { trading = bool }
+        pub split { split = usize }
     }
 
     /// Displays the contents of an inventory, can be filtered
@@ -1535,6 +1589,7 @@ impl<'a> InventoryMenu<'a> {
             filter: TabFilters::None,
             expanded_window: false,
             trading: false,
+            split: 1,
         }
     }
 }
@@ -1569,7 +1624,7 @@ impl Widget for InventoryMenu<'_> {
         // The grid width and item slot size are all pixel perferct in their alignment
         // However, the slot spacing has a few pixel mismatches, but shouldn't be
         // noticable
-        let grid_width = GRID_W;
+        let grid_width = grid_w(ui, self.split);
         let grid_height = 586.0;
 
         // Alignment for Grid
@@ -1590,9 +1645,9 @@ impl Widget for InventoryMenu<'_> {
             .settings
             .interface
             .toggle_compact_item_slots;
-        let (columns, spacing, slot_size) = bag_grid(compact_mode);
+        let (columns, spacing, slot_size) = bag_grid(compact_mode, grid_width);
         #[cfg(target_os = "android")]
-        let scroll_size = 36; // 6 cols x 6 visible rows
+        let scroll_size = columns * 5; // 5 visible rows
         #[cfg(not(target_os = "android"))]
         let scroll_size = if compact_mode { 117 } else { 54 };
 
@@ -2180,7 +2235,7 @@ impl Widget for GearMenu<'_> {
         }
 
         // Inventory slots (filtered to equipment only)
-        let grid_width = GRID_W;
+        let grid_width = grid_w(ui, bag_split(self.show));
         let grid_height = 200.0;
 
         Rectangle::fill_with([grid_width, grid_height], color::TRANSPARENT)
@@ -2201,9 +2256,9 @@ impl Widget for GearMenu<'_> {
                 .settings
                 .interface
                 .toggle_compact_item_slots;
-            let (columns, spacing, slot_size) = bag_grid(compact_mode);
+            let (columns, spacing, slot_size) = bag_grid(compact_mode, grid_width);
             #[cfg(target_os = "android")]
-            let scroll_size = 12; // 6 cols x 2 visible rows in 200 height
+            let scroll_size = columns * 2; // 2 visible rows in 200 height
             #[cfg(not(target_os = "android"))]
             let scroll_size = if compact_mode { 36 } else { 24 };
 

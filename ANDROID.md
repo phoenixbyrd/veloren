@@ -10,14 +10,14 @@ behavior on the Galaxy S24 Ultra — the phone is ground truth.
   sha256 `5ea06e4520dd6c84f3efa46859aa84b0ba4b2ab7df2918cbcdd6ee2616238af1`
 - Package `com.james.veloren`, versionCode 1, versionName `0.18.0-android1`,
   minSdk 29, targetSdk 34. New app; nothing to install over.
-- Signing: own keystore `android/veloren.keystore`,
+- Signing: own keystore `~/workspace/veloren-android-port/android/veloren.keystore`,
   alias `veloren`, RSA 4096, cert SHA-256
   `2F:C5:95:74:0D:B5:FA:4A:5D:1B:EE:52:D8:88:68:9C:77:AD:37:A7:9B:87:74:6F:13:72:CD:23:88:FB:22:08`.
   Passwords in `veloren-keystore.env` (mode 600) — keep both; updates must
   use the same key.
-- Source: `.` (sparse shallow clone,
+- Source: `~/workspace/veloren-android-port/veloren` (sparse shallow clone,
   commit `584be0cc7c6180f91790554c709414ba4175013d`, 2026-12-30), packaging
-  in `android/`. Nothing published.
+  in `~/workspace/veloren-android-port/android/`. Nothing published.
 - Drive is disconnected — this delivery is **not mirrored**.
 
 ## First run — read before installing
@@ -199,7 +199,7 @@ Release/cancel/suspend/menu-open releases every held input.
 
 ```bash
 # Check (Android, API 29)
-cd .
+cd ~/workspace/veloren-android-port/veloren
 export PATH=$HOME/.cargo/bin:$PATH \
   ANDROID_NDK_ROOT=$HOME/android-sdk/ndk/28.2.13676358 \
   ANDROID_SDK_ROOT=$HOME/android-sdk CARGO_TERM_COLOR=never \
@@ -216,9 +216,9 @@ cargo ndk -t arm64-v8a --platform 29 build --release \
   -p veloren-voxygen --lib --no-default-features --features singleplayer -j3
 
 # Package (REUSE_ASSETS=1 skips the ~77s asset repack)
-cd android
+cd ~/workspace/veloren-android-port/android
 REUSE_ASSETS=1 ./build-apk.sh
-# -> android/veloren.apk
+# -> ~/workspace/your_files/veloren/veloren.apk
 
 # Verify the exact APK
 BT=$HOME/android-sdk/build-tools/35.0.0
@@ -2723,3 +2723,662 @@ mirrored.
 Chat window/keyboard/Send/close/Chat/Menu/Back restore; minimap flash +
 recomposite log; context menu; layout feel; resized windows; FPS/pipeline
 cache/auth root-count log lines; multiplayer login; heat/battery.
+## android6 — gesture-first touch redesign
+
+Based on android branch tip 86ed399 (CI workflow, signing secrets,
+surface-recreation safety, paged drawer, version bump to code 6),
+preserving all of it. The branch's paged 44-button drawer and top
+utility row are superseded by James's drastic-redesign ask: gesture-
+first, top row into the bar, keyboard-only inputs removed.
+
+### Gestures (beginner-guessable, mimic the action)
+- Left drag: move (push = walk that way); full push: run, airborne
+  glide, spectate boost (push hard = go fast/fly).
+- Right drag: look (drag the world). Pinch: camera zoom (universal).
+- Tap right side: Interact/talk (tap the thing/person).
+- Double-tap right: Roll/dodge (genre-standard dash; direction from
+  joystick). Swipe up: Jump (up = up). Hold still: Attack held
+  (hold = keep swinging; Attack button also remains).
+- Tap chat feed (top-left): open chat window (tap messages to chat).
+- Hotbar: tap select, swipe cycle slots (flick through items),
+  long-press use slot (long-press = use, same as bag).
+- Swipe in from left edge or tap Bar pill: action bar (edge swipe =
+  drawer, standard mobile pattern).
+Not guessable, so NOT gestures: Block (button), Sneak (bar),
+Wield (bar), Trade (bar). Discoverability: 45s first-session hint
+line, gesture line while bar open, list in Settings > Controls.
+
+### Visible controls / bar / removed
+Visible closed: Bar toggle pill + Attack 60dp + Skill/Jump/Dodge/
+Block 48dp + joystick ghost = 6 labelled controls, ~4.6% coverage
+at 3120x1440 dp3.5 (android5: 10.5%). Top-left utility row gone.
+Action bar: compact two rows, 27 labelled items (Menu Chat Map Bag
+Craft Diary Social Settings Controls Cmd Trade Wield Sneak Glide
+Lantern Mount Stay Swap Select Sit Crawl Dance Greet Walk AutoWalk
+FreeLook Camera), closes on selection. Theming: Veloren assets only
+— diary_frame texture behind bar, generic button/button_press wood
+textures for bar/cluster/toggle, game icons (bag, map, chat arrow,
+settings, anvil crafting, spellbook diary, social, key_button
+controls, lantern, glider, weapon) + Cyri font labels, gold/brown
+palette, no emoji/flat/neon.
+Removed from touch UI: Zoom/MapZoom buttons (pinch), Prev/Next/
+UseSlot buttons (hotbar gestures), ToggleCursor/Interface/Debug/
+Chat/IngameUi, Screenshot, all mutes, CameraClamp, Fly,
+SpectateViewpoint, Accept/Decline invite (prompt dialog buttons are
+tappable), GiveUp (Respawn-only death), Fullscreen, ZoomLock.
+Chat: windowed with tabs (android5), opened from Bar > Chat or tap
+chat feed; history scroll, text field + Android keyboard, Send/
+close/Back restore cluster. Dead-only-Respawn unchanged.
+
+Verification android6: 465,867,536 bytes, sha256
+f9a43e920d9fee97619589cbd47546f38407d4fc8757150c776acfc45ccc0f74,
+code 6 / 0.18.0-android6, zipalign OK, apksigner v3 same cert
+2fc59574..., aapt2 minSdk29/arm64, resources.arsc + both .so +
+assets Stored, 10 entries no dex, exports present, 413 undefined
+symbols (same count as android5). Rollback veloren-android5.apk
+sha 0464206f...1754. Installs over android5. NOT pushed/released.
+Phone checks: tap talk, double-tap roll, swipe-up jump, hold attack,
+pinch zoom, tap chat feed -> chat window tabs/type/send in server,
+Bar themed two rows, edge swipe, hotbar swipe/long-press, hint line,
+dead-only-Respawn, simultaneous joystick+look+attack.
+
+## android7 — marked-up screenshot spec + keyboard preservation
+
+APK: veloren.apk 465,818,384 bytes, code 7, 0.18.0-android7,
+sha256 8214d256571c93e080d797e238784f0fc80e391092c3f8007e93733ecd74d0c4.
+Installs over android6 (same keystore/cert 2fc59574...2208),
+rollback veloren-android6.apk sha f9a43e92...0f74. Local only,
+not pushed/released, Drive not mirrored. Branch fetched first:
+tip unchanged 86ed399.
+
+Removed (red X): bar Controls Cmd Sneak Glide Mount Stay Swap
+Select Sit Crawl Dance Greet Walk AutoWalk FreeLook Camera;
+cluster Block, Skill. Bar one row 10 items: Menu Chat Map Bag
+Craft Diary Social Settings Trade Lantern (Sword in cluster,
+Wield removed from bar, no duplicate).
+New: Sneak/Glide buttons bottom-left 56x40dp, joystick spawns
+at left-side touch with base clamped above button row;
+double-tap joystick = Crawl toggle; glide button-only (full-
+push glide gesture removed, run + spectate boost kept);
+Sword button replaces Attack (sheathed tap=draw, drawn tap=
+attack on tap-down/hold=held Primary, double-tap<380ms=sheath,
+lit while drawn, state from client); hold still right >=350ms
+<14dp = Block held (tick fires without move events), drag=look.
+Visible closed 6 controls ~4.0% coverage dp3.5, bar open 16
+controls 10.7%; zero overlap dp3.0/3.5/4.0 incl minimap/hotbar.
+Hint + Settings>Controls updated. Dead-only-Respawn unchanged.
+
+Keyboard/mouse/gamepad: diff vs branch tip touches only
+touch.rs, hud/mod.rs Android-cfg overlay, controls.rs Android
+gesture text, manifest, ANDROID.md. settings/control.rs
+keybindings, game_input.rs, session/mod.rs, window.rs, run.rs,
+controller mapping byte-identical. BT keyboard/mouse: same
+winit KeyboardInput/MouseInput/wheel/mouse-motion path, mapped
+in gameplay (cursor_grabbed flag); only interception is
+pre-existing BrowserBack. Removed-from-touch actions remain
+keyboard-reachable.
+
+Verification: release build 5m35s, 2 pre-existing warnings;
+zipalign -c -v -p 4 OK; apksigner v3 true same cert; aapt2
+code 7/minSdk 29 (manifest)/target 34/arm64-v8a; resources.arsc
++ both .so + assets Stored; 10 entries, no dex; exports
+android_main/ANativeActivity_onCreate; 413 undefined symbols
+(same count as android6).
+Phone checks: Sneak/Glide buttons, joystick spawn above them,
+double-tap stick crawl in/out, Sword draw/attack/hold/sheath,
+hold screen block vs drag look, bar single row, BT keyboard/
+mouse if available, die -> only Respawn.
+Desktop build/check: NOT run (James: "Don't build desktop, only
+build android") — keyboard assurance is code audit only above.
+
+## android8 (code 8, 0.18.0-android8, local only)
+
+Sword-on-look-swipe: three paths closed. (1) Hold-still Block fired after
+350ms and Block is an ability input, so pausing before a look swipe
+auto-drew the sword; now 550ms long hold, and dragging after Block fires
+cancels Block into look. (2) Sword button fired on touch-down, so a look
+swipe starting on it drew/attacked; now fires on release tap (travel
+<20dp) or 250ms still hold, swipe-away ignored. (3) Synthetic touch-as-mouse
+events could map left-click to Primary if cursor still grabbed; synthetic
+mouse never maps to GameInputs now. Gesture decisions logged at debug
+target touch_gesture.
+
+Tap = preferred prompted action (Event::TouchTapPreferred resolved in
+session against interactables, nearest, tie Mount>Sit>Interact; Trade/
+StayFollow/Primary excluded): chair/bed/steer Mount (sit/rest), campfire
+Sit, NPC Talk, collect/open/read/craft/light/portal/pickup/help/pet
+Interact. Tap while riding = unmount, while sitting = stand. Prompts say
+"Tap Sit/Rest" on Android (Mount/Sit labels).
+
+Action bar polish: Actions toggle pill with Veloren spellbook asset icon
+(voxygen.element.ui.generic.buttons.spellbook), close_btn asset + hover
+texture while open, esc_menu frame behind one-row 10-item bar.
+
+APK 465,883,920 bytes sha256
+269ba6fb03bab662f4783df6dca7c6d7187de4f1f4719fb54defdcf19c1f77f7.
+Verified zipalign/apksigner v3 same cert/aapt2 code 8/Stored/413 undef.
+
+## android9 (2026-12-31)
+
+James: "All buttons solid, chat should be a speech bubble if that asset exists. Long hold on screen is still triggering sword. Single initial tap draws sword. Double tap puts it back. Hold on button swings it, long hold on screen blocks." + "For sword, all actions are performed on the button except long hold on screen to block" + make chat bubble in Veloren style if none exists.
+
+- Solid buttons: every touch overlay alpha 1.0 (cluster, Sneak/Glide, bar, Actions/Close pill, bar frame, icons, joystick base/knob, Respawn). Pressed/lit still button_press texture.
+- Chat icon: existing Veloren speech-bubble asset `voxygen.element.ui.chat.icons.say` (assets/voxygen/element/ui/chat/icons/say.png, 32x32) — no new asset, tarball unchanged/reused. Social differentiated with group_icon (people).
+- Block-draw root cause: Block is an ability input (InputKind::Block is_ability), so common handle_wield auto-draws from sheathed — game design, also on keyboard Alt. Suppressing in common would need protocol/server change (official server authoritative), so touch long-hold now emits Block ONLY when sword already drawn (sword_drawn republished from client each frame); sheathed long-hold emits nothing, gesture consumed, drag still looks. Keyboard Alt-block unchanged. Gesture log: "long hold -> block (sword drawn)" / "long hold sheathed -> block suppressed, sword stays sheathed".
+- Sword button only: single tap sheathed = draw; tap drawn = one swing; hold button = swing (fresh hold draws then held Primary; drawn hold = held Primary); double-tap = sheath. No other touch path emits Primary/Secondary/ToggleWield/Block-sheathed.
+- APK code 9, 0.18.0-android9, 465,883,920 bytes, sha256 2797b5d04247df285f44ad02066e7fb92c98b78cbf3939fc453816c87f60a4ed. Installs over android8 (rollback veloren-android8.apk sha 269ba6fb...77f7), same cert 2fc59574...2208. Verified zipalign/apksigner v3/aapt2 code9 minSdk29 arm64/Stored resources.arsc+.so+assets/10 entries no dex/exports/413 undefined symbols. Build 13m21s, 3 warnings (2 pre-existing + 1 unused var from solid joystick).
+- Phone checks: buttons solid/readable; chat speech bubble vs social people icon; sheathed long-hold does NOT draw; drawn long-hold blocks; tap draw, hold swing, double-tap sheath; die -> only Respawn.
+
+## android10 (2027-01-01, local only)
+
+James: "Maybe also a quick tap on the screen also swings sword when
+it's out rather than long hold on button" + "All buttons should be
+same style too". Screenshot showed action bar open as a huge solid
+black rectangle, items invisible.
+
+- Tap precedence (session TouchTapPreferred): riding/sitting tap
+  deactivates; else prompted interactable in range wins
+  (talk/sit/rest/collect); else sword drawn = quick tap swings
+  (Primary pulse); else Interact no-op, sheathed tap never draws.
+  Quick tap = <300ms, <14dp travel (existing tap classifier);
+  double-tap roll unchanged (first tap acts, second rolls).
+- Sword button: tap draw, double-tap sheath only; tap/hold while
+  drawn do nothing; hold-button swing removed.
+- Black bar cause: esc_menu frame texture centre is opaque black;
+  android9 solid alpha made the full-width frame a black rectangle
+  covering the row. Frame switched to diary_frame (transparent
+  centre, wood border) drawn behind items; buttons stay solid.
+- Same style all buttons: button/button_press textures, solid,
+  Cyri 14, TEXT_COLOR, pressed/lit/open = button_press; wide
+  buttons icon-left/label-right, square cluster icon-above/
+  label-below; only size/shape differ by role.
+- Gesture logging: touch_gesture lines were debug! and filtered
+  out by the INFO log level (none in James's 4820-line log); now
+  info! in touch.rs + session, rate naturally tap/hold events.
+- APK code 10, 0.18.0-android10, 465,851,152 bytes, sha256
+  193a243d6e9702c38f0c6796a00a3fdf7e11332e0c8e9ae8f7c39a8eba2a31ec.
+  Installs over android9 (rollback veloren-android9.apk sha
+  2797b5d0...a4ed), same cert 2fc59574...2208. Verified zipalign,
+  apksigner v3, aapt2 code10/arm64, Stored resources.arsc+.so+
+  assets, 10 entries no dex, exports, 413 undefined symbols.
+  Release build 6m18s, 3 warnings (2 pre-existing + unused var).
+- Phone checks: bar open items visible on diary frame; buttons
+  one style; sword out + no prompt tap swings; tap near chair/
+  NPC still sits/talks not swings; sheathed tap no draw; Sword
+  tap draw/double sheath, hold does nothing; touch_gesture lines
+  in veloren.log; die -> only Respawn.
+
+## android11 (2027-01-01) — candidate, local only
+
+APK code 11, 0.18.0-android11, 465,851,152 bytes, SHA-256
+bf59bc53c183613ff2702fac0beff9465d658b5bb086c6c67f74b6cd63cbda1f.
+Installs over android10 (rollback veloren-android10.apk kept).
+
+- Enter-game screens mobile (Android cfg, 1560x720 UI units at
+  3120x1440): main/login (440u server field, 380u wide/320u tall
+  Multiplayer+Singleplayer, 200u side buttons), singleplayer
+  world select (panels fill screen width — no fixed-aspect narrow
+  column; 84u rows, 480u name field, 420u Play/New/Back, 48u
+  sliders, options scrollable), servers (1040u card, 400u
+  Back/Delete), credentials (460u fields, 72u submit), connecting
+  (136u bottom bar, 68u trust buttons), character select/create
+  (440-680u panels, 60-72u buttons, 52u small buttons, 48u
+  sliders). All functions preserved. Deferred: credits screen,
+  language list beyond row size, in-game windows (unchanged).
+- Sword button: EVERY tap swings immediately — sheathed tap
+  draws+swings, drawn tap swings, double-tap swings then
+  sheathes (280ms delayed sheath, Primary held 200ms). Screen
+  tap swing + long-hold block unchanged.
+- Touch icons (real assets): Sneak=stealth_rating eye,
+  Dodge=skill_dodge, Trade=coins1, Glide=crafting gliders icon
+  (clearer than faint glider_bg), Respawn=campfire heal buff.
+  Jump: no fitting asset exists — label-only. Menu keeps gear.
+- Chat: grey box removed in gameplay. Transient feed top-left,
+  last 6 messages, full opacity 6s, fade out by 9s, small
+  per-line backing only, no tabs. Chat window (bar Chat / tap
+  feed): tabs, persistent history (last 100 messages, session
+  only — not saved across app restarts), scroll, text field +
+  Send, close X top-right corner of tab row, Back closes.
+- Logging: his veloren_198 log sessions end 2027-01-01T01:54Z,
+  before android10 delivery (~08:53Z) — predates info-level
+  touch_gesture logging, hence no lines. android11 keeps info.
+- Verified: release 5m58s, 3 pre-existing warnings; zipalign
+  -c -p 4 OK; apksigner v3, cert 2fc59574...2208; aapt2 code
+  11/minSdk 29/arm64; resources.arsc/.so/assets Stored; 10
+  entries, no dex; exports present; 413 undefined symbols.
+- Phone checks: menu/world/server/character screens fit and
+  tappable; Sword tap swings sheathed+drawn, double sheath;
+  Sneak/Dodge/Trade/Glide icons visible; chat feed vanishes,
+  window history persists, X closes; die -> only Respawn.
+
+## android12 (2027-01-01)
+
+James: "Make valoren style jump icon if there isn't one and remove
+all text from buttons. Make chat only open keyboard when text input
+field is selected by tap and make larger, maybe fullscreen with a
+valoren styled window border for the x button and make sure it
+works, wouldn't close this time"
+
+- Jump icon created: `assets/voxygen/element/skills/skilltree/skill_jump.png`
+  (24x24, leaping figure arms-up with gold motion arc on the
+  skill_dodge stone gradient, same palette). Proper asset, so the
+  tarball was repacked (398,996,920 bytes, +568 vs android11) and
+  the extraction marker now carries an assets revision
+  (`android12-assets1`): install-over re-extracts once, then skips.
+- Icon-only touch buttons: all square, icon centred, no text —
+  Actions/Close (spellbook/X), bar (Menu book, Chat bubble, Map,
+  Bag, Craft anvil, Diary book, Social people, Settings gear,
+  Trade coins, Lantern), Sneak eye, Glide glider, Dodge rolling
+  figure, Jump new icon, Sword crossed swords, Respawn campfire,
+  Tutorial spellbook. Icon guide in Settings > Controls.
+  Zero overlap/offscreen measured 3120x1440 dp 3.0/3.5/4.0.
+- Chat fullscreen window: diary_frame border, tabs, history fills
+  screen, input row bottom, X 64u in border top-right drawn last
+  floating. Opening chat no longer focuses the field — keyboard
+  only when the text field is tapped ("Tap to type" hint). Send
+  dismisses keyboard, window stays; X/Back/Escape/Chat toggle
+  close. Touch overlay hidden while chat open; routing sends all
+  chat-window touches to synthetic mouse (touch_chat_open).
+  X root cause (android11): window only existed while the field
+  was focused and unfocused taps belonged to gameplay controls;
+  plus the transparent draggable_area covered the history and
+  stole focus. Both removed on Android.
+- Logging root cause found: `_guards` in app::init dropped on
+  return, shutting down the non-blocking file writer after the
+  ~1s startup burst — that is why no touch_gesture/chat/fps lines
+  ever appeared in any phone log (sessions in veloren_201 end
+  09:27Z, after android11 delivery, still startup-only). Guards
+  now leaked for process lifetime on Android; chat open/close/X
+  and gestures log at info.
+- APK: code 12, 0.18.0-android12, 465,867,536 bytes, SHA-256
+  cea98cfb4a2e579c00ca97f40fb3f4ffa46647a546ecf7ca5d724309caa99017.
+  Installs over android11 (same keystore), rollback
+  veloren-android11.apk kept. Local only, not pushed/released,
+  Drive not mirrored. Release build 5m46s, 4 warnings (2
+  pre-existing + tutorial_label unused on Android + pre-existing
+  joystick active). zipalign/apksigner v3/aapt2/Stored/10
+  entries/no dex/exports/413 undefined symbols verified;
+  skill_jump.png confirmed inside the assets tarball.
+
+## android13 (2027-01-01) — UI right-size, chat window, sheath fix
+
+James: "gigantic insanely too large ui" (main menu/world select),
+"Chat is terrible looking, please add window border like I asked
+and x doesn't close", double-tap Sword button sheath stopped
+working. Branch fork/android fetched: tip unchanged 86ed399.
+
+- Enter-game UI right-sized (3120x1440, dp3.5, 1 UI unit = 2px =
+  0.571dp). Root cause: neat_button height = width/2.6, so
+  android11's 420u-wide buttons were 162u = ~92dp tall. Ratio now
+  3.4; primary width 380u -> 112u = 64dp, secondary 300u -> 88u =
+  50dp. Before -> after heights: Play/New/Back ~92dp -> Play 64,
+  New/Back 50; Multiplayer/Singleplayer ~83 -> 64; side buttons
+  (Servers/Languages/Credits/Quit) 44 -> 50; text fields 37 ->
+  50dp (88u explicit height, textbox texture stretched); world
+  rows 48 (kept, multiple rows visible); server rows 57 -> 48;
+  credentials submit 41 -> 53; connecting cancel 33 -> 50, trust
+  row 39 -> 53; character Enter/Spectate 41 -> 53, small buttons
+  30 -> 48, name field 34 -> 50. Body/input text 28u (~16dp),
+  titles 34-44u. Full-width panels/centred layout/scrollable
+  lists kept; only proportions changed. Logo 330u -> 300u wide.
+- In-game touch overlay unchanged/reasonable: Sword 60dp,
+  Jump/Dodge/Sneak/Glide/Actions 48dp, bar cells <=56dp square,
+  Respawn 72dp. No gameplay button shrunk.
+- Chat window: opaque solid panel (was transparent; minimap/
+  hotbar showed through), thick 28u esc_menu wood border bars on
+  all four edges (diary_frame stretched fullscreen was a
+  hairline), content inset 40u inside border, tabs 56u tall /
+  All tab 130u wide / 20u font, X 84u in top-right. Minimap and
+  skillbar/hotbar now hidden while Android chat is open — they
+  painted over the chat and the minimap stole the X tap (log
+  veloren_206: chat opened, no X/close line). Back/Escape close
+  unchanged; keyboard only on field tap unchanged.
+- Sword sheath root cause (log veloren_206): double-tap sheath
+  fired repeatedly but sword stayed out. ToggleWield was a
+  same-frame press+release pulse the game never samples; draw
+  only worked via Primary auto-wield. ToggleWield now held
+  150ms (tick releases, logged), sheath cancels pending Primary
+  before toggling so nothing re-wields, double-tap window
+  380 -> 550ms, every sword tap logs drawn/dt/double. Semantics:
+  tap button swings every press (draw+swing sheathed),
+  double-tap button swings then sheathes; double-tap screen
+  stays roll.
+- APK: code 13, 0.18.0-android13, 465,883,920 bytes, SHA-256
+  88cc1067f6a441da5162c9289f3a81c6322aafaf2290a1e1f1d3b14ad3a1475f.
+  Installs over android12 (same keystore/cert 2fc59574...2208,
+  verified against android12 APK), rollback
+  veloren-android12.apk kept (cea98cfb...9017). Local only, not
+  pushed/released, Drive not mirrored. Release builds 5m55s +
+  6m48s, 4 warnings (pre-existing). zipalign/apksigner v3/
+  aapt2 code13/minSdk29/arm64/Stored resources.arsc+both .so+
+  assets/10 entries/no dex/exports android_main+
+  ANativeActivity_onCreate/413 undefined symbols verified.
+
+## android14 (2027-01-01) — original menu sizes centred, chat border/X, sheath, roll
+
+James: liked original start-game sizes, wanted horizontal + centred;
+"still exploded"; chat no border, X doesn't work, transparency OK;
+double-tap sword still doesn't sheath; double-tap screen roll sheathed
+doesn't work.
+
+- Enter-game UI: menu files + neat_button reverted to branch-tip
+  (android10) sizes exactly — INPUT_WIDTH 230, neat ratio 2.6,
+  Play/New/Back max 200u, logo 230u, rows 56u, fonts original.
+  Layout only: world-select panels side by side in a centred 560u
+  group; login columns fixed 400/340/260u centred as a 1020u group.
+  Servers/credentials/connecting/char-select original (already
+  centred/horizontal).
+- Chat border: esc_menu is a plain black panel (avg RGB 0,0,0), so
+  android13 edge bars rendered borderless. Now speech-bubble
+  9-slice parchment pieces, 24u edges + corners; panel alpha 0.55.
+- Chat X root cause: gameplay keeps cursor_grabbed; CursorMoved
+  discarded synthetic touch position while grabbed, so conrod
+  clicks landed at the stale cursor spot, never on the X.
+  Synthetic touch mouse now always stores position.
+- Sheath root cause: Unwield is a no-op outside Wielding state
+  (common behavior default); sheath ToggleWield at +280ms landed
+  mid-BasicMelee and was dropped, queued Primary re-wielded via
+  handle_wield. Double-tap now sheath-only (no second swing),
+  Primary released immediately, sheath at +350ms with retries
+  every 400ms up to 3s until republished drawn=false (logged
+  "sword sheathed confirmed").
+- Roll root cause: double-tap Roll was a same-frame
+  press+release pulse; StartInput+CancelInput cancel in the
+  client queue before the character tick samples Roll. Dodge
+  button held until release, hence worked. Roll and Crawl now
+  held pulses (200ms, tick releases, logged).
+- APK: code 14, 0.18.0-android14, 465,916,688 bytes, SHA-256
+  ebe0ebb327c1a0d251159d079fa41bc2802af0c3a4af7e236bae27a811a52915.
+  Installs over android13 (same cert 2fc59574...2208 verified
+  against android13 APK), rollback veloren-android13.apk
+  (88cc1067...475f). Local only, not pushed/released, Drive not
+  mirrored. Release build 13m26s, 4 warnings; zipalign OK,
+  apksigner v3, aapt2 code 14/minSdk 29/target 34/arm64-v8a,
+  Stored resources.arsc/.so/assets, 10 entries, no dex, exports
+  android_main/ANativeActivity_onCreate, 413 undefined symbols.
+
+## android15 (2027-01-01, local only)
+James: chat X "Does Not Close!!" (border visible); charcoal-grey
+chat background, mostly opaque, game faintly visible.
+
+- X root cause (definitive): HUD WinEvent::Ui gate dropped every
+  Ui mouse event while cursor_grabbed && !typing. Gameplay keeps
+  cursor grabbed with fullscreen chat open unfocused, so X, tabs
+  and text field never received synthetic-mouse taps
+  (android11-14). Gate now allows Ui events while Android chat
+  window open.
+- X handled in touch layer regardless: HUD publishes X rect
+  (physical px) each maintain from chat.rs constants
+  (84u size, 16u margin; at 3120x1440 = x 2920-3088, y 32-200,
+  matching screenshot). Touch down+up inside rect closes via
+  Escape InputUpdate (same as Back), consumes touch, logs
+  "chat X tap (touch layer) -> closed" with coordinates. Every
+  chat touch logged with phase/id/x/y/in_x/rect/typing (Moved
+  throttled 1/30). Back also closes unfocused chat now.
+- Chat panel charcoal grey rgba(0.16,0.16,0.17,0.90), parchment
+  border kept, game faintly visible, text readable.
+- APK: code 15, 0.18.0-android15, 465,883,920 bytes, SHA-256
+  7caf67363eb9b1d9c86d4636f4f3979d647f6aa331b290cae8ef258eb396f5a0.
+  Installs over android14 (same cert 2fc59574...2208), rollback
+  veloren-android14.apk (ebe0ebb3...2915). Local only, not
+  pushed/released, Drive not mirrored. Release build 6m21s,
+  4 pre-existing warnings; zipalign OK, apksigner v3, aapt2
+  code 15/minSdk 29/target 34/arm64-v8a, Stored
+  resources.arsc/.so/assets, 10 entries, no dex, exports
+  android_main/ANativeActivity_onCreate, 413 undefined symbols.
+
+## android16 (2027-01-01) — long-hold Sword button sheathes
+
+James: "Instead of double tap on sword icon to sheath, have it
+be long hold on sword button". His android15 log proved chat X
+closes (touch layer) and sheath confirmed drawn=false; both
+preserved. Branch fetched first: fork/android tip unchanged at
+86ed399, preserved. Snapshot /tmp/android15-tree.patch.
+
+- Sword button: tap (release <500ms, <20dp travel) swings every
+  press, sheathed tap draws+swings, rapid taps all swing; no
+  double-tap sheath (last_sword_tap removed). Long hold 500ms
+  still on the button sheathes when drawn, fired from tick
+  while still holding (no swing on that press; release does
+  nothing); sheathed long hold does nothing, never draws.
+  Drag >=20dp cancels (swipe-away ignored). Sheath reuses
+  android14 retry logic: Primary released first, ToggleWield
+  attempt, retries every 400ms up to 3s until republished
+  drawn=false, logged "sword long hold -> sheath" /
+  "sword sheathed confirmed drawn=false". Modal/suspend
+  teardown marks Sword pointers fired so release cannot
+  swing/sheath.
+- Hint "Sword: tap swing, long hold sheath"; Settings >
+  Controls updated. Quick screen-tap swing, long-hold screen
+  block (drawn), double-tap screen roll, chat X, dead-only-
+  Respawn unchanged. Keyboard audit only, no desktop build:
+  android16 edits touch touch.rs, hud hint/controls text,
+  manifest only; keybinding table/input routing untouched.
+- APK: code 16, 0.18.0-android16, 465,916,688 bytes, SHA-256
+  d6cd1972b8bec17f66d6f5ca6f96a95420ddde6ab6f4b6af1ad74492c4929189.
+  Installs over android15 (same cert 2fc59574...2208), rollback
+  veloren-android15.apk (7caf6736...f5a0). Local only, not
+  pushed/released, Drive not mirrored. Release build 7m16s,
+  4 pre-existing warnings; zipalign OK, apksigner v3, aapt2
+  code 16/minSdk 29/target 34/arm64-v8a, Stored
+  resources.arsc/.so/assets, 10 entries, no dex, exports
+  android_main/ANativeActivity_onCreate, 413 undefined symbols.
+
+## android17 (2027-01-01) — tap jumps, Jump/Dodge buttons removed
+
+James: "Ok getting better, now have a single tap on screen
+trigger jump button control but we can now also then remove
+the jump button itself and the roll button". His android16
+log proved long-hold sheath + chat X close. Branch fetched:
+fork/android tip unchanged at 86ed399, preserved. Snapshot
+/tmp/android16-tree.patch.
+
+- Single tap right side = Jump (Jump/SwimUp/WallJump, held
+  200ms in session so the character tick samples it; release
+  skipped if keyboard Space already held). Precedence:
+  riding/sitting tap deactivates; prompted interactable in
+  range wins (talk/sit/rest/collect); else tap jumps,
+  including sword drawn — screen tap no longer swings,
+  swing is Sword-button tap only. Chat-feed tap still opens
+  chat. Double-tap screen = roll (first tap jumps/interacts).
+- Jump and Dodge/Roll buttons removed; cluster is Sword
+  only bottom-right (60dp, same position/style). Swipe-up
+  jump removed (tap replaces it; swipe is look only).
+  Coverage 3120x1440 closed: 2.11% dp3.0, 2.87% dp3.5,
+  3.74% dp4.0; bar open 8.39/11.42/14.91%. Zero overlap by
+  layout bounds/tests updated. Hint: "Tap: jump (sit/rest/
+  talk near prompt) Double-tap: roll Long hold: block
+  (sword out) Sword: tap swing, long hold sheath".
+- Rollback note: android16 rollback was hardlinked and
+  overwritten in place during first packaging; rebuilt from
+  the android16 tree snapshot (same size/code/cert, SHA-256
+  81f42833...e07b, not the original d6cd1972...9189).
+- APK: code 17, 0.18.0-android17, 465,900,304 bytes, SHA-256
+  a66134d8f4907f0353fc0620b2b186e11907310fb25a77a88238578b76e0efb2.
+  Installs over android16 (same cert 2fc59574...2208), local
+  only, not pushed/released, Drive not mirrored. Release
+  build 5m31s, 4 pre-existing warnings; zipalign OK,
+  apksigner v3, aapt2 code 17/minSdk 29/target 34/arm64-v8a,
+  Stored resources.arsc/.so/assets, 10 entries, no dex,
+  exports android_main/ANativeActivity_onCreate, 413
+  undefined symbols (only weak copy_file_range class).
+  Keyboard audit only: Space jump etc untouched.
+
+## android18 (2027-01-01) — tap jump / double-tap roll, no jump on double
+
+James: "Double tap to roll is now too hard to trigger", then
+clarified: "I just want one tap to jump and a quick double
+tap to roll it I don't want double tap to trigger jump
+either". Android17 log: tap jump works, Roll held pulse
+fired once. Branch fetched: fork/android tip unchanged at
+86ed399, preserved. Rollback android17 copied (not
+hardlinked), SHA verified after packaging unchanged.
+
+- Disambiguation delay exactly 300ms: first tap with no
+  prompt in range queues jump; second tap starting within
+  300ms after first tap release holds the pending jump,
+  and on release rolls (held pulse 350ms) with jump
+  cancelled — double tap never jumps. No second tap: jump
+  fires after 300ms. Second gesture drag/hold supersedes
+  and cancels the queued jump. Modal/death cancels.
+- Prompt taps immediate, no delay: session publishes
+  prompt_in_range each tick from the same input_map +
+  riding/sitting precedence tap resolution uses; prompt
+  tap fires TouchTapPreferred at once. Chat-feed tap
+  immediate. Tap forgiveness kept: tap<450ms, travel
+  <24dp, no distance limit between taps (whole right
+  side). Roll has no grounded gate in Idle (forced
+  movement forward from facing/joystick); 350ms hold
+  spans landing. Decisions logged: tap pending, second
+  tap down, double tap gap_ms -> roll jump cancelled,
+  single tap -> jump delay elapsed, prompt immediate.
+- Trade-off: jump latency 300ms when no prompt nearby;
+  two intended jumps in quick succession roll instead.
+- APK: code 18, 0.18.0-android18, 465,883,920 bytes,
+  SHA-256 742352135b4ced8f16e5fc13bab1a7e1da3e805bfd8b410ea1c20ac6981631cf.
+  Installs over android17 (same cert 2fc59574...2208),
+  local only, not pushed/released, Drive not mirrored.
+  Release build 5m29s, 4 pre-existing warnings; zipalign
+  OK, apksigner v3, aapt2 code 18/minSdk 29/target 34/
+  arm64-v8a, Stored resources.arsc/.so/assets, 10
+  entries, no dex, exports android_main/
+  ANativeActivity_onCreate, 413 undefined symbols.
+  Rollback veloren-android17.apk SHA-256 a66134d8...efb2
+  verified unchanged. Keyboard audit only.
+
+## android19 (2027-01-01) — jump more immediate, 150ms window
+
+James: "Takes too long to jump, jump needs to feel more
+immediate" (android18's 300ms disambiguation). Branch
+fetched: fork/android tip unchanged at 86ed399, preserved.
+Snapshot /tmp/android18-tree.patch. Rollback android18
+copied (not hardlinked), SHA verified after packaging.
+
+- Disambiguation window 300ms -> exactly 150ms
+  (TAP_JUMP_DELAY_MS). Single tap jumps after 150ms;
+  quick double tap (second tap starts within 150ms of
+  first release) rolls with NO jump, pending jump held
+  while second tap is down and cancelled on roll.
+  Prompt taps and chat-feed taps still immediate.
+  Forgiveness kept: tap<450ms, travel<24dp, no distance
+  limit between taps, so roll stays triggerable at
+  150ms. Decisions log the window: "tap -> jump pending
+  150ms", "double tap gap_ms=.. window_ms=150 -> roll,
+  jump cancelled", "single tap -> jump (150ms delay
+  elapsed)".
+- Trade-off: jump latency now 150ms when no prompt
+  nearby; double tap must be quicker than android18.
+- APK: code 19, 0.18.0-android19, 465,883,920 bytes,
+  SHA-256 d8cedb5c3b92b9b6b13f54785840a6dd3b9ce83df834b53f0db20a085c0410ba.
+  Installs over android18 (same cert 2fc59574...2208),
+  local only, not pushed/released, Drive not mirrored.
+  Release build 5m47s, 4 pre-existing warnings; zipalign
+  OK, apksigner v3, aapt2 code 19/minSdk 29/target 34/
+  arm64-v8a, Stored resources.arsc/.so/assets, 10
+  entries, no dex, exports android_main/
+  ANativeActivity_onCreate, 413 undefined symbols.
+  Rollback veloren-android18.apk SHA-256 74235213...31cf
+  verified unchanged. Keyboard audit only: android19
+  edits touch touch.rs + manifests only; keybinding
+  table/input routing untouched.
+
+## android20 (2027-01-01)
+
+- [veloren.apk](sandbox://workspace/your_files/veloren/veloren.apk) — versionCode 20, `0.18.0-android20`, 465,867,536 bytes, SHA-256 `80941086780f2ab2165800ab3914e0fd24eb90449bfe249444222dc2e99e9ec7`. Installs over android19 (same keystore/cert `2fc59574…2208`), data/assets kept. Rollback `veloren-android19.apk` copied (not hardlinked), SHA-256 `d8cedb5c…10ba` verified unchanged after packaging. Local only, not pushed/released, Drive not mirrored. Branch fetched first: `fork/android` tip unchanged at `86ed399`, preserved. Android19 tree snapshot `/tmp/android19-tree.patch`.
+- **Tap-to-interact targeting (James):** prompted interactable triggers only when the tap lands on the object/character itself. Session projects every prompted candidate each tick (entity: Interpolated pos + Body height/2; block: VolumePos transform centre) via `proj_mat * view_mat * translation(-focus_trunc)` (same as HUD), publishes screen centre + radius from projected vertical extent; touch layer hit-tests with an **80dp minimum radius**, nearest centre wins. Hit fires that input immediately (`TouchTapPreferred(Some(input))`, stale prompt → jump); miss is a normal tap (jump after delay / double-tap roll) even near a prompt. Riding/sitting tap anywhere still stands/unmounts. Hit/miss logged: `tap prompt HIT/MISS … tap=(x,y) target=(x,y) dist_px radius_px`.
+- **Jump delay 150ms → exactly 125ms** (James; his android19 double-tap gaps 101/116ms, roll needs quicker taps; gap vs `window_ms=125` logged).
+- Hint: "Tap: jump  Tap object/person: talk/sit/rest …"; Controls text updated.
+- Keyboard audit only, no desktop build; keybinding table/input routing untouched.
+- Verification (exact APK): release build 5m43s, 4 pre-existing warnings; `zipalign -c -p 4` OK; `apksigner verify` v3 true, cert matches android19; `aapt2` code 20/minSdk 29/target 34/arm64-v8a; `resources.arsc`, both `.so`, assets tarball Stored; 10 entries, no dex; exports `android_main`/`ANativeActivity_onCreate`; 413 undefined symbols (same as android19).
+- Phone checks: tap NPC/chair/campfire itself talks/sits/rests; tap elsewhere near them jumps instead; double-tap rolls without jumping (quicker now, 125ms); single tap jump feels immediate; sitting/riding tap anywhere stands/unmounts; Sword tap swings, long hold sheathes; chat X closes; die → only Respawn.
+
+## android21 (2027-01-01)
+
+- [veloren.apk](sandbox://workspace/your_files/veloren/veloren.apk) — versionCode 21, `0.18.0-android21`, 465,883,920 bytes, SHA-256 `854c25f54ca87edf86f2237ee3086757a9d09959cf7c5d378429d5378c6f68b5`. Installs over android20 (same keystore/cert `2fc59574…2208`), data/assets kept. Rollback `veloren-android20.apk` copied (not hardlinked), SHA-256 `80941086…9ec7` verified unchanged after packaging. Local only, not pushed/released, Drive not mirrored. Branch fetched first: `fork/android` tip unchanged at `86ed399`, preserved. Android20 tree snapshot `/tmp/android20-tree.patch`.
+- **System/pickup messages fade (James):** loot scroller ("You picked up…") now matches chat toasts on Android — full 6s, fade out by 9s, then gone. Root cause they lingered: hover/auto-show refresh — the synthetic mouse parks at the last touch spot, and over the loot box that pinned messages at full alpha forever. Hover/auto-show ignored on Android. Chat toasts/history unchanged; quest/objective untouched (distinct).
+- **Settings fullscreen (James):** frame fills screen inside 16u safe margin; tabs rail 260u left (9 tabs, 56u rows, all reachable), content fills the rest below title, own font sizes (readable, not exploded), each tab's scroll_kids area swipe-scrolls (vertical drag injected as mouse wheel; horizontal drags stay synthetic mouse for sliders). Close X 64u top-right, touch-layer hit-test (rect published by HUD from visual constants, like chat X), release inside closes via Escape, logged `settings X tap (touch layer) -> closed`. Minimap + skillbar/hotbar hidden while settings open; Ui gate exception so widgets receive taps even if cursor grab lags.
+- **Jump delay 125ms → exactly 100ms** (James's call). Immediate-jump + cancel-on-double-tap investigated, rejected: jump is a server-side physics impulse (`handle_jump` emits `LocalEvent::Jump`), zeroing upward velocity client-side would desync. Disambiguation kept; his gaps 60–122ms typical ~100, held second tap still rolls; gap vs `window_ms=100` logged.
+- Keyboard audit only, no desktop build; keybinding table/input routing untouched. Controls/chat/dead-only-Respawn unchanged.
+- Verification (exact APK): release build 6m21s, 4 pre-existing warnings; `zipalign -c -p 4` OK; `apksigner verify` v3 true, cert `2fc59574…2208`; `aapt2` code 21/minSdk 29/target 34/arm64-v8a; `resources.arsc`, both `.so`, assets tarball Stored; 10 entries, no dex; exports `android_main`/`ANativeActivity_onCreate`; 413 undefined symbols (only weak `copy_file_range`, same as android20).
+- Phone checks: pick up items — messages fade by ~9s; settings fills screen, X closes, all 9 tabs tappable, swipe scrolls content, sliders/checkboxes work, minimap/hotbar hidden; single tap jump snappier (100ms), quick double tap rolls no jump; chat X closes; die → only Respawn.
+
+## android22 (2027-01-01)
+
+- [veloren.apk](sandbox://workspace/your_files/veloren/veloren.apk) — versionCode 22, `0.18.0-android22`, 465,867,536 bytes, SHA-256 `f00fc89660b649ffcd0e55bcc07a11438f417d8fc3b41c62835368dd8dc2fc92`. Installs over android21 (same keystore/cert `2fc59574…2208`), data/assets kept. Rollback `veloren-android21.apk` copied (not hardlinked), SHA-256 `854c25f5…68b5` verified unchanged after packaging. Local only, not pushed/released, Drive not mirrored. Branch fetched first: `fork/android` tip unchanged at `86ed399`, preserved. Android21 tree snapshot `/tmp/android21-tree.patch`.
+- **Standing rule (James): "Replicate desktop UI scaled for android for everything"** — every window keeps desktop layout/look, scaled to fill/use the phone screen, no redesign, no exploded text, no overflow, tappable targets, close X working. Enter-game screens keep original-size centred rule.
+- **Settings overflow fixed:** frame texture's inner divider sits at ~25% of the stretched frame; tab rail was 260u so content crossed it. Rail now 25% of frame width (382u at 1560), tab buttons rail-32, content starts 24u right of rail entirely in right area (x 422..1532u, divider ~400u). X/tabs/scroll unchanged.
+- **Crafting left half / Inventory right half (James):** crafting 764x704u at x8..772 (px 16..1544), inventory 764x704u at x788..1552 (px 1576..3104), 16u gap, zero overlap. Crafting category column inside left edge (56x48 tabs), recipes pane 300 wide rows 286x36+, ingredients pane 340 wide, saved drag pos ignored, drag disabled. Inventory grid 700 wide, 6 cols x 110u slots. Alone: inventory still right half, crafting left half. Hotbar/minimap hidden while bag/crafting/trade open.
+- **Trade three panels (James's desktop reference):** merchant left x8..517, trade centre x525..1035, player right x1043..1552, all 704 tall, 8u gaps. Merchant/player grids 445 wide, 6 cols x ~67u slots; offer panes 220 wide, offer slots 52u; Accept/Decline 200x56; close X 56; amount input above buttons. Item drag between panels via synthetic-mouse touch drag (slot_manager Dragged -> TradeAction Add/Remove); tap-select then tap-target also works through same slot path; long-press right-click preserved while bag open. Tooltip on tap/hover as desktop.
+- **Window audit:** Map 958x706 centred (0.797 scale, pinch zoom, close 44) and Diary 958x706 centred already desktop-scaled fit — kept. Social enlarged to 420x704 left panel full height, content scrolls. Esc menu 240x380 centred, buttons 210x50 — kept. Prompt dialog widened 276->440, buttons 48. Quest/dialogue 749x234 bottom, close 44 — kept. Character/gear is bag tab in right half. Deferred: group invite bars (small HUD elements, not windows), credits/language inner layouts (inside settings content area, scroll).
+- Keyboard audit only, no desktop build; keybinding table/input routing untouched. Controls/chat/dead-only-Respawn unchanged.
+- Verification (exact APK): release build 5m38s, 4 pre-existing warnings; `zipalign -c -p 4` OK; `apksigner verify` v3 true, cert `2fc59574…2208`; `aapt2` code 22/minSdk 29/target 34/arm64-v8a; `resources.arsc`, both `.so`, assets tarball Stored; 10 entries, no dex; exports `android_main`/`ANativeActivity_onCreate`; 413 undefined symbols.
+- Phone checks: settings content right of divider, no overflow, X closes, tabs work; crafting+inventory halves no overlap, recipes readable, category tabs tappable, slots big, long-press works, close buttons work; trade three panels, drag item to offer and back, tap-select/tap-target, Accept/Decline, X declines/closes; social full-height; map/diary centred fit; die → only Respawn.
+
+## android23 (2027-01-01)
+
+- [veloren.apk](sandbox://workspace/your_files/veloren/veloren.apk) — versionCode 23, `0.18.0-android23`, 465,900,304 bytes, SHA-256 `f59223d0fa0fb2e9b5aaa478537ca5593b182dfc8a8191a22c9808a23ef34ab1`. Installs over android22 (same keystore/cert `2fc59574…2208`), data/assets kept. Rollback `veloren-android22.apk` copied (not hardlinked), SHA-256 `f00fc896…fc92` verified unchanged after packaging. Local only, not pushed/released, Drive not mirrored. Branch fetched first: `fork/android` tip unchanged at `86ed399`, preserved. Android22 tree snapshot `/tmp/android22-tree.patch`.
+- **Window rule (James): "All windows get this same UI design, multi windows get split, windows by themselves made large like chat window and make sure there's no overlap or overflow anywhere in them"** (UI units, 1560x720 = 3120x1440px):
+  - Crafting+Inventory split halves 764x704 each (crafting x8..772, inventory x788..1552). Crafting internal: categories 8..64, recipes pane 72..432 (360 wide), ingredients 440..756 (316); recipe text left-justified wrapped inside 346-wide button (was centred, clipped at pane edge in his screenshot); eye/search moved into title row, no overlap with first recipe.
+  - Bag alone near-fullscreen 1544x704, 12 cols ~114u slots; with crafting/social/gear-split half 764 (6 cols 110u); trade third 509 (6 cols ~67u).
+  - Trade three panels thirds (merchant/trade/player), unchanged from android22.
+  - Social alone 1544x704, with bag left half 764; rows/search widened to window, no overflow.
+  - Map alone 1544x704 (questlog rail 232 + map square 628), Diary alone 1544x704 (content 1198 centred, spellbook art scaled to fit 975x600), Settings fullscreen 1528x688, Chat fullscreen — all large like chat.
+  - Esc menu large centred 560x640, buttons 480x72. Quest/dialogue full-width 1544x400 bottom, text 58%/topics 40% split, text wraps. Prompt dialog 62% width (~967) centred. Group invite/menu popup 520x320.
+  - Character/gear = bag tab (split/full as bag). Loot/system messages are toasts, not windows. Deferred: none named; group member bars are HUD elements.
+- **Enter-game screens horizontal, same element sizes (James):** world/map select panels widened (graphic aspect 276:367, ~542u wide each, group 1100 centred; single 550), New/Back side by side, text/buttons unchanged size. Login group widened 1020->1320 (columns 520/440/320), elements unchanged. Character select left column 322->460; creation already 3-column horizontal, unchanged.
+- **Resume speed fix (James):** losing focus then returning ran insanely sped up. Root cause in `common/src/clock.rs`: huge tick_time across pause inflated average_dt/real_time, game_dt pinned at MAX 0.2s/frame for catch-up. Fix: `Clock::reset_after_pause()` on Suspended/Resumed/Focused, plus tick clamp discarding >0.5s gaps, busy time clamped; logged `clock dt clamp` / `clock reset after pause`. Normal speed immediately on return.
+- **Keyboard only on tap (James):** credentials prompt no longer auto-focuses username on Android (was the auto keyboard on login); audit: server/character/world fields default unfocused, chat/search/trade-amount/settings focus only on tap, chat auto-focus already Android-gated. Dismiss on close/Back/submit unchanged.
+- Keyboard audit only, no desktop build; keybinding table/input routing untouched. Controls/dead-only-Respawn unchanged.
+- Verification (exact APK): release build, zipalign OK, apksigner v3 true cert `2fc59574…2208`, aapt2 code 23/minSdk 29/target 34/arm64-v8a, Stored resources.arsc/.so/assets, 10 entries, no dex, exports android_main/ANativeActivity_onCreate, 413 undefined symbols.
+- Phone checks: crafting recipes fully readable no clip, ingredients pane fits; bag alone fullscreen, crafting+bag halves, trade thirds; social/map/diary/settings/chat large; esc/quest/prompt large; world select wider horizontal New/Back side by side, login wider, same text/button sizes; leave app and return — normal speed, log shows clock reset/clamp; login prompt no keyboard until field tapped, chat/search keyboard only on field tap; die → only Respawn.
+
+## android24 (2027-01-01)
+
+- [veloren.apk](sandbox://workspace/your_files/veloren/veloren.apk) — versionCode 24, `0.18.0-android24`, 465,900,304 bytes, SHA-256 `246c97d6e6c42d0c427240d33e9e79a9b2d7a737a40cff7d4a3618440e13b34d`. Installs over android23 (same keystore/cert `2fc59574…2208`), data/assets kept. Rollback `veloren-android23.apk` copied (not hardlinked), SHA-256 `f59223d0…4ab1` verified unchanged after packaging. Local only, not pushed/released, Drive not mirrored. Branch fetched first: `fork/android` tip unchanged at `86ed399`, preserved. Android23 tree snapshot `/tmp/android23-tree.patch`.
+- **Main menu centred (James):** login columns equalised 440/440/440 (group 1340 centred), so Multiplayer/Singleplayer + server field column sits at exact screen centre; element sizes unchanged, error box fits column.
+- **Native desktop window theme, no stretched frame art (James: "Resize all windows so they look normal, native and should be there"; "Keep veloren ui desktop theme on all windows including chat"):** shared `android_window_panel` 9-slice helper crops the diary_frame border (601x442, ~24u edges/corners, undistorted at any window size) over an opaque charcoal panel. Applied to Social (was stretched/transparent/broken), Settings, Map, Diary, and Chat (replaces parchment speech-bubble border; fullscreen/tabs/X/keyboard-on-tap/toasts kept, alpha 0.90). Crafting/bag/trade/esc/quest/prompt audited: aspects near natural art, left as-is.
+- **Social window rebuilt:** opaque panel, title/search/list/online-count/PvP/invite inside border, list no longer under search row, X top-right.
+- **Overlays hidden behind any open window:** group health bars, skillbar/hotbar, buffs, loot scroller, minimap all gated while chat/bag/crafting/trade/social/diary/map/esc/quest/group/prompt/settings open (diary screenshot showed minimap + health over window). Tradeoff: group invite hidden while a window is open.
+- **Map hint bar inside window:** map square shortened, Recenter/drag/mode/hint row inside bottom edge (was clipped below window).
+- **Text-input tap fix (James; log `veloren_247_7jq4.log`):** repeated chat input-row taps (y 1250-1360px) never set typing — conrod TextEdit rect was only the text line at the top of the 80u row. Whole input row (minus Send) now touch-layer hit-tested like chat X: tap logs `chat input row tap (touch layer) -> focus request`, HUD focuses chat field (focus passes to TextEdit), keyboard follows focus sync; TextEdit hit height enlarged to row. HUD Ui gate extended to every open Android window so search/trade/settings fields receive taps. Crafting search, trade amount, settings label fields enlarged to 40u hit height on Android. Every menu/window tap release logged with coords; focus/keyboard transitions already logged. No auto-keyboard anywhere (android23 rule kept).
+- Keyboard audit only, no desktop build; keybinding table/input routing untouched. Controls/dead-only-Respawn/resume clamp unchanged.
+- Verification (exact APK): release build 5m36s, 5 warnings (pre-existing + unused panel ids); `zipalign -c -p 4` OK; `apksigner verify` v3 true, cert `2fc59574…2208`; `aapt2` code 24/minSdk 29/target 34/arm64-v8a; `resources.arsc`, both `.so`, assets tarball Stored; 10 entries, no dex; exports `android_main`/`ANativeActivity_onCreate`; 413 undefined symbols; chat-input log strings present in shipped `.so`.
+- Phone checks: main menu Multiplayer/Singleplayer centred; social opaque, list/search/invite/online count in place, X closes; diary/map/settings/chat desktop frame undistorted, no minimap/health/hotbar over windows; map hint row visible inside; chat desktop theme, X/tabs work, tap input row anywhere -> keyboard + typing + Send; tap login/server, character name, social/crafting search, trade amount, settings label fields -> keyboard + typing, no keyboard before tap; leave/return normal speed; die → only Respawn.
+
+## android25 (2027-01-01) — window fit/visibility/X + pinch like Zeetures
+- Candidate: code 25, `0.18.0-android25`, 465,933,072 bytes, SHA-256 `a986ea97c827581b741dbaae321acafdf03170c5545c581081318b31e726ec62`. Local only, not pushed/released, Drive not mirrored. Branch fetched first: tip unchanged `86ed399`, preserved. Android24 snapshot `/tmp/android24-tree.patch`; rollback `veloren-android24.apk` copied, SHA `246c97d6…b34d` verified after packaging.
+- Dim windows root cause: android24 9-slice panel children inherited conrod parent-chain depth and rendered OVER content (alpha 0.97 centre), greying Map/Diary/Social. Panel now depth -10, behind all content; content full brightness.
+- Every window X closes: HUD publishes touch-layer X rects for map/diary/social/bag/crafting/trade (72u top-right of each window region, split corners distinct, no rect overlap); run.rs hit-tests before map/chat routing, release inside closes via Escape, logged `window X tap (touch layer) -> closed window=<name>`. Chat/settings X unchanged.
+- Map areas fit: quest rail + map + filters + bottom hint/Recenter row all inside frame (map/quest height frame-120, bottom row margin 40).
+- Inventory alone: 10 cols x 4 rows ~141u slots fill window height (was 12 cols, huge empty bottom).
+- No-overlap audit (pairwise bounds, 1560x720 UI units): crafting+bag halves, trade thirds, map quests/map/filters/bottom/X/title, bag-alone header/grid, closed HUD controls — no overlaps (X inside its own window header excluded as intended containment).
+- Pinch like Zeetures: camera pinch smooth ratio (delta=100*(1/ratio-1), camera distance scales 1/ratio, spread=zoom in), map pinch ratio at midpoint; first/last pinch touches inert (both pointers fired, pending jump cancelled, remaining map finger never resumes pan); release leaves zoom. Logged pinch start/scale/end for camera and map.
+- Keyboard audit only, no desktop build. Controls/dead-only-Respawn/keyboard-on-tap unchanged.
+- Verification (exact APK): release builds 11m53s + 9m45s pinch rebuild, 5 warnings; zipalign OK; apksigner v3 true same cert; aapt2 code 25/target 34/arm64-v8a; resources.arsc/both .so/assets Stored; 10 entries no dex; exports present; 413 undefined symbols; window-X/pinch log strings in shipped .so.
+- Phone checks: Map/Diary/Social bright, quests/filters/bottom row all showing, X closes every window (log window=<name>); inventory alone fills; pinch camera + map smooth ratio, no jump/roll/look from pinch fingers, zoom stays on release; die -> only Respawn.
+
+## android26 (2027-01-01) — dim overlay REMOVED
+- Candidate: code 26, `0.18.0-android26`, 465,916,688 bytes, SHA-256 `38977b06d5c2e3f4d80d80d87127d0446a64baaccbfa3c2bf481d141fa42d73d`. Local only, not pushed/released, Drive not mirrored. Branch fetched first: tip unchanged `86ed399`, preserved. Android25 snapshot `/tmp/android25-tree.patch`; rollback `veloren-android25.apk` copied, SHA `a986ea97…ec62` verified after packaging.
+- James: "wtf is this shit over the content" — android25 depth -10 did NOT fix the dim Map/Settings/Players. `android_window_panel` deleted entirely (fn + all 5 call sites: Map, Diary, Settings, Social, Chat). Map/Diary/Settings keep their native desktop bg+frame textures (already drawn under the panel). Social restored to native social_bg/social_frame textures at Android size/pos. Chat: plain charcoal backing rect (alpha 0.90) + native diary_frame border image (centre fully transparent), both set before tabs/messages/input.
+- Code audit: no ImageFrame/filled translucent rect over content in any of the five windows; remaining fill rects are transparent anchors or chat's set-first backing. Content full brightness as android23.
+- X touch-layer, no-overlap, pinch, controls, dead-only-Respawn, keyboard-on-tap unchanged. Keyboard audit only, no desktop build.
+- Verification (exact APK): release build 10m15s, 5 warnings; zipalign OK; apksigner v3 true, cert `2fc59574…2208` matching android25; aapt2 code 26/minSdk 29/target 34/arm64-v8a; resources.arsc/both .so/assets Stored; 10 entries no dex; exports present; 413 undefined symbols.
+- Phone checks: Map/Diary/Settings/Social/Chat bright, no dim overlay; X closes every window; pinch smooth; die -> only Respawn.
+
+## android27 (2027-01-01) — social native proportions + overlap fixes
+- Candidate: code 27, `0.18.0-android27`, 465,933,072 bytes, SHA-256 `25c26ceb02fb846e5336a61de0ecad220102777bb09f5569123e087588c035a3`. Local only, not pushed/released, Drive not mirrored. Branch fetched first: tip unchanged `86ed399`, preserved. Android26 snapshot `/tmp/android26-tree.patch`; rollback `veloren-android26.apk` copied, SHA `38977b06…73d` verified after packaging. James approved proceeding despite execution-risk check.
+- James: "I still see elements overlapping, social window is exploded view and needs fixing". Social was 1544x704 alone — native 310x460 frame art stretched 5x wide vs 1.5x tall. Now native aspect scaled uniformly to full height: 474x704, centred alone, centred in left half with bag. Title/search/list/online/PvP/invite/X inside; X touch rect follows new geometry.
+- Overlaps fixed: social list ran 4u under footer row (height -164 -> -168, ends exactly at footer top); map content area ran under filter rail (width frame-256 -> frame-476, map side capped frame-496, clear of quest rail and filters).
+- Overlap audit (pairwise bounds, 1560x720): social header/search/list/footer, map quest/map/filters/X, diary content/sections, settings rail/content/tabs, crafting categories/recipes/ingredients/eye/search, bag/trade headers (title shadow offset is native design), chat tabs/X/input — no other overlaps found.
+- Bright native backgrounds, no overlay (android26), pinch, controls, dead-only-Respawn unchanged. Keyboard audit only, no desktop build; edits touch social.rs/map.rs/hud mod X rect/manifests only.
+- Verification (exact APK): release build 10m12s, 5 warnings; zipalign OK; apksigner v3 true cert `2fc59574…2208`; aapt2 code 27/target 34/arm64-v8a; resources.arsc/both .so/assets Stored; 10 entries no dex; exports present; 413 undefined symbols.
+- Phone checks: social natural proportions centred, not exploded, X closes, search/invite/PvP/online in place; map filters clear of map; no overlapping elements anywhere; die -> only Respawn.
+
+## android28 (2027-01-01) — responsive UI sizing/layout overhaul
+- Candidate: code 28, `0.18.0-android28`, 465,982,224 bytes, SHA-256 `d700b96717eccd2b9f7941df9a405451afc9e160afe4b2b5d590e9b96fa3251a`. Built locally, delivered in chat first, then same APK attached to GitHub release (James: no GitHub Actions build; GitHub Actions disabled for the repo so pushing cannot trigger a build; token lacks workflow scope to edit the workflow file). Rollback `veloren-android27.apk` copied, SHA `25c26ceb…35a3` verified after packaging. James approved proceeding despite execution-risk check.
+- Responsive scaling (`voxygen/src/ui/responsive.rs`): scale factor from actual available size + density + aspect with safe-area rect, clamped so ~96u buttons stay >=44dp and ~32u text >=14sp, scaled resolution bounded; replaces height-only RelativeToWindow on Android. On 3120x1440 factor is exactly 2.0 (1560x720 units) — settled window geometry unchanged. Window/column/clamp helpers never overlap or leave the safe rect.
+- Persisted Android settings (Interface settings, old files migrate + normalize on load): UI scale, HUD scale, text size, touch-control size/opacity/offset, left-handed layout (mirrors controls + joystick side). Defaults preserve android27 exactly (solid buttons, right-handed).
+- Window overflow floors removed/clamped to window: bag, crafting, map, diary, quest, social, trade, esc menu, group, prompt dialog. Every interface evaluated against the android23-27 window rules (desktop theme, split/single-large, no overlap, X touch-layer, keyboard only on input tap); settled gesture controls unchanged, no Jump/Dodge/Skill buttons re-added.
+- Layout tests: 360x800, 393x873, 412x915, 640x360, 800x360, 1280x720, 1920x1080 plus phone densities/insets, rotation/resize, invalid-input normalization — 5/5 pass. Android release compile 10m10s, 5 pre-existing warnings. Desktop audit only (James: don't build desktop).
+- Verification (exact APK): zipalign OK; apksigner v3 true, cert `2fc59574…2208` matching android27 (tree keystore mismatch caught and repackaged with the correct keystore); aapt2 code 28/minSdk 29/target 34/arm64-v8a; resources.arsc/both .so/assets Stored; 10 entries, no dex; exports present; 413 undefined symbols. Full assets intact, no streaming/removal.
+- Phone checks: windows bright/native/no overlap, social centred, X closes, pinch smooth, Settings > Interface Android UI sliders work and persist, left-handed mirrors, die -> only Respawn.

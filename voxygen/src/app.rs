@@ -100,6 +100,13 @@ pub fn init(
     #[cfg(not(target_os = "android"))]
     let log_filename = format!("{}_voxygen.log", now.format("%Y-%m-%d"));
     let _guards = common_frontend::init_stdout(Some((&logs_dir, &log_filename)));
+    // Android: app::init returns while the game keeps running, and
+    // dropping the tracing WorkerGuards shuts the non-blocking file
+    // writer down — every phone log stopped after the ~1s startup
+    // burst (no touch_gesture/chat/fps lines ever landed). Leak the
+    // guards for the process lifetime so logging keeps working.
+    #[cfg(target_os = "android")]
+    std::mem::forget(_guards);
 
     // Re-run userdata selection so any warnings will be logged
     common_base::userdata_dir();

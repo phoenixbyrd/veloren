@@ -121,11 +121,27 @@ impl Screen {
         .max_width(360)
         .padding(Padding::new().horizontal(20).top(10).bottom(60));
 
-        let left_column = Column::with_children(vec![info_window.into(), buttons.into()])
-            .width(Length::Fill)
+        // Android (James android14/24): original element
+        // sizes, three equal columns so the central
+        // Multiplayer/Singleplayer column sits at the exact
+        // centre of the screen; desktop keeps Fill columns.
+        let left_column: Element<'_, Message> = if cfg!(target_os = "android") {
+            Container::new(
+                Column::with_children(vec![info_window.into(), buttons.into()])
+                    .width(Length::Units(440))
+                    .height(Length::Fill)
+                    .padding(27),
+            )
+            .width(Length::Units(440))
             .height(Length::Fill)
-            .padding(27)
-            .into();
+            .into()
+        } else {
+            Column::with_children(vec![info_window.into(), buttons.into()])
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .padding(27)
+                .into()
+        };
 
         let central_content = if let Some(error) = error {
             Container::new(
@@ -153,7 +169,7 @@ impl Screen {
                     (54, 46, 38, 255).into(),
                 ),
             )
-            .width(Length::Units(400))
+            .width(Length::Units(if cfg!(target_os = "android") { 440 } else { 520 }))
             .height(Length::Units(180))
             .padding(20)
             .into()
@@ -179,7 +195,11 @@ impl Screen {
         };
 
         let central_column = Container::new(central_content)
-            .width(Length::Fill)
+            .width(if cfg!(target_os = "android") {
+                Length::Units(440)
+            } else {
+                Length::Fill
+            })
             .height(Length::Fill)
             .center_x()
             .center_y();
@@ -195,19 +215,41 @@ impl Screen {
             Column::with_children(vec![v_logo.into(), version_stage.into()])
                 .align_items(Align::Center),
         )
-        .width(Length::Fill)
+        .width(if cfg!(target_os = "android") {
+            Length::Units(440)
+        } else {
+            Length::Fill
+        })
         .height(Length::Fill)
         .align_x(Align::End);
 
-        Row::with_children(vec![
-            left_column,
-            central_column.into(),
-            right_column.into(),
-        ])
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .spacing(10)
-        .into()
+        if cfg!(target_os = "android") {
+            // Android24: 440 + 440 + 440 + spacing; equal side columns centre the middle column on screen.
+            Container::new(
+                Row::with_children(vec![
+                    left_column,
+                    central_column.into(),
+                    right_column.into(),
+                ])
+                .width(Length::Units(1340))
+                .height(Length::Fill)
+                .spacing(10),
+            )
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .center_x()
+            .into()
+        } else {
+            Row::with_children(vec![
+                left_column,
+                central_column.into(),
+                right_column.into(),
+            ])
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .spacing(10)
+            .into()
+        }
     }
 }
 

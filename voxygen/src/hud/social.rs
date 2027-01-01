@@ -22,6 +22,15 @@ use vek::{Vec2, approx::AbsDiffEq};
 widget_ids! {
     pub struct Ids {
         frame,
+        bg_fill,
+        border_top,
+        border_bottom,
+        border_left,
+        border_right,
+        corner_tl,
+        corner_tr,
+        corner_bl,
+        corner_br,
         draggable_area,
         close,
         title_align,
@@ -142,23 +151,59 @@ impl Widget for Social<'_> {
         .font_id(self.fonts.cyri.conrod_id)
         .desc_text_color(TEXT_COLOR);
 
-        let mut social_pos = self.global_state.settings.hud_position.social;
-        if cfg!(target_os = "android") { social_pos.y = social_pos.y.min(250.0); }
-        let social_window_size = Vec2::new(310.0, 460.0);
+        let social_pos = self.global_state.settings.hud_position.social;
+        // Android22: desktop layout scaled to fill the left of
+        // the phone screen, full height; saved pos ignored.
+        let android = cfg!(target_os = "android");
+        // Android27: native desktop proportions (310x460),
+        // scaled uniformly to full height and centred — the
+        // android23 near-fullscreen size stretched the native
+        // frame art 5x wide vs 1.5x tall ("exploded view").
+        // With the bag open, centred in the left half.
+        let social_window_size = if android {
+            let h = (ui.win_h - 16.0).max(1.0);
+            Vec2::new(310.0 * h / 460.0, h)
+        } else {
+            Vec2::new(310.0, 460.0)
+        };
+        let social_left = if android {
+            let region_w = if self.show.bag {
+                ui.win_w / 2.0
+            } else {
+                ui.win_w
+            };
+            ((region_w - social_window_size.x) / 2.0).max(8.0)
+        } else {
+            0.0
+        };
 
-        // Window BG
-        Image::new(self.imgs.social_bg_on)
-            .bottom_left_with_margins_on(ui.window, social_pos.y, social_pos.x)
-            .color(Some(UI_MAIN))
-            .w_h(social_window_size.x, social_window_size.y)
-            .set(state.ids.bg, ui);
-
-        // Window frame
-        Image::new(self.imgs.social_frame_on)
-            .middle_of(state.ids.bg)
-            .color(Some(UI_HIGHLIGHT_0))
-            .wh_of(state.ids.bg)
-            .set(state.ids.frame, ui);
+        // Window BG: native desktop textures on every
+        // platform (android26: the android24 charcoal panel
+        // rendered OVER content and dimmed it; removed).
+        // Android keeps its fullscreen/half size + corner.
+        if android {
+            Image::new(self.imgs.social_bg_on)
+                .bottom_left_with_margins_on(ui.window, 8.0, social_left)
+                .color(Some(UI_MAIN))
+                .w_h(social_window_size.x, social_window_size.y)
+                .set(state.ids.bg, ui);
+            Image::new(self.imgs.social_frame_on)
+                .middle_of(state.ids.bg)
+                .color(Some(UI_HIGHLIGHT_0))
+                .wh_of(state.ids.bg)
+                .set(state.ids.frame, ui);
+        } else {
+            Image::new(self.imgs.social_bg_on)
+                .bottom_left_with_margins_on(ui.window, social_pos.y, social_pos.x)
+                .color(Some(UI_MAIN))
+                .w_h(social_window_size.x, social_window_size.y)
+                .set(state.ids.bg, ui);
+            Image::new(self.imgs.social_frame_on)
+                .middle_of(state.ids.bg)
+                .color(Some(UI_HIGHLIGHT_0))
+                .wh_of(state.ids.bg)
+                .set(state.ids.frame, ui);
+        }
 
         // Icon
         Image::new(self.imgs.social)
@@ -170,7 +215,7 @@ impl Widget for Social<'_> {
             .w_h(if cfg!(target_os = "android") { 44.0 } else { 24.0 }, if cfg!(target_os = "android") { 44.0 } else { 25.0 })
             .hover_image(self.imgs.close_btn_hover)
             .press_image(self.imgs.close_btn_press)
-            .top_right_with_margins_on(state.ids.bg, 0.0, 0.0)
+            .top_right_with_margins_on(state.ids.bg, if android { 6.0 } else { 0.0 }, if android { 6.0 } else { 0.0 })
             .set(state.ids.close, ui)
             .was_clicked()
         {
@@ -196,8 +241,10 @@ impl Widget for Social<'_> {
         let player_count = players.clone().count();
 
         // Content Alignment
-        Rectangle::fill_with([310.0, 346.0], color::TRANSPARENT)
-            .mid_top_with_margin_on(state.ids.frame, 74.0)
+        // List ends above the footer row (online/invite/PvP at
+        // bottom margin 20, height 44): top 104 + h <= y-64.
+        Rectangle::fill_with([social_window_size.x, if android { social_window_size.y - 168.0 } else { 346.0 }], color::TRANSPARENT)
+            .mid_top_with_margin_on(state.ids.frame, if android { 104.0 } else { 74.0 })
             .scroll_kids_vertically()
             .set(state.ids.online_align, ui);
         Scrollbar::y_axis(state.ids.online_align)
@@ -207,7 +254,7 @@ impl Widget for Social<'_> {
 
         // Online Text
         Text::new(&self.localized_strings.get_msg("hud-social-online"))
-            .bottom_left_with_margins_on(state.ids.frame, 18.0, 10.0)
+            .bottom_left_with_margins_on(state.ids.frame, if android { 22.0 } else { 18.0 }, if android { 20.0 } else { 10.0 })
             .font_id(self.fonts.cyri.conrod_id)
             .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .color(TEXT_COLOR)
@@ -323,7 +370,7 @@ impl Widget for Social<'_> {
             } else {
                 self.imgs.selection_press
             })
-            .w_h(256.0, if cfg!(target_os = "android") { 44.0 } else { 20.0 })
+            .w_h(if android { social_window_size.x - 120.0 } else { 256.0 }, if cfg!(target_os = "android") { 44.0 } else { 20.0 })
             .image_color(color::rgba(1.0, 0.82, 0.27, 1.0));
             let button = if i == 0 {
                 button.mid_top_with_margin_on(state.ids.online_align, 1.0)
@@ -353,7 +400,7 @@ impl Widget for Social<'_> {
             // Player name row background
             if i % 2 != 0 {
                 Rectangle::fill_with(
-                    [300.0, 20.0],
+                    [if android { social_window_size.x - 120.0 } else { 300.0 }, if android { 44.0 } else { 20.0 }],
                     color::rgba(
                         1.0,
                         1.0,
@@ -444,7 +491,7 @@ impl Widget for Social<'_> {
 
         let invite_text = self.localized_strings.get_msg("hud-group-invite");
         let invite_button = Button::image(self.imgs.button)
-            .w_h(106.0, 26.0)
+            .w_h(if android { 160.0 } else { 106.0 }, if android { 44.0 } else { 26.0 })
             .left_from(
                 match battle_mode {
                     BattleMode::PvE => state.ids.pvp_button_off,
@@ -507,16 +554,16 @@ impl Widget for Social<'_> {
 
         // Player Search
         if Button::image(self.imgs.search_btn)
-            .top_left_with_margins_on(state.ids.frame, 54.0, 9.0)
+            .top_left_with_margins_on(state.ids.frame, if android { 56.0 } else { 54.0 }, if android { 20.0 } else { 9.0 })
             .hover_image(self.imgs.search_btn_hover)
             .press_image(self.imgs.search_btn_press)
-            .w_h(16.0, 16.0)
+            .w_h(if android { 40.0 } else { 16.0 }, if android { 40.0 } else { 16.0 })
             .set(state.ids.player_search_icon, ui)
             .was_clicked()
         {
             events.push(Event::Focus(state.ids.player_search_input));
         }
-        Rectangle::fill([248.0, 20.0])
+        Rectangle::fill([if android { social_window_size.x - 76.0 } else { 248.0 }, if android { 40.0 } else { 20.0 }])
             .top_left_with_margins_on(state.ids.player_search_icon, -2.0, 18.0)
             .hsla(0.0, 0.0, 0.0, 0.7)
             .depth(1.0)
@@ -525,7 +572,7 @@ impl Widget for Social<'_> {
         if let Some(string) =
             TextEdit::new(self.show.social_search_key.as_deref().unwrap_or_default())
                 .top_left_with_margins_on(state.ids.player_search_icon, -1.0, 22.0)
-                .w_h(215.0, 20.0)
+                .w_h(if android { social_window_size.x - 110.0 } else { 215.0 }, if android { 40.0 } else { 20.0 })
                 .font_id(self.fonts.cyri.conrod_id)
                 .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                 .color(TEXT_COLOR)
@@ -533,7 +580,7 @@ impl Widget for Social<'_> {
         {
             events.push(Event::SearchPlayers(Some(string)));
         }
-        Rectangle::fill_with([266.0, 20.0], color::TRANSPARENT)
+        Rectangle::fill_with([if android { social_window_size.x - 60.0 } else { 266.0 }, if android { 40.0 } else { 20.0 }], color::TRANSPARENT)
             .top_left_with_margins_on(state.ids.player_search_icon, -1.0, 0.0)
             .graphics_for(state.ids.player_search_icon)
             .set(state.ids.player_search_input_overlay, ui);
@@ -558,8 +605,8 @@ impl Widget for Social<'_> {
         match battle_mode {
             BattleMode::PvE => {
                 if Button::image(self.imgs.pvp_off)
-                    .w_h(26.0, 26.0)
-                    .bottom_right_with_margins_on(state.ids.frame, 9.0, 7.0)
+                    .w_h(if android { 44.0 } else { 26.0 }, if android { 44.0 } else { 26.0 })
+                    .bottom_right_with_margins_on(state.ids.frame, if android { 14.0 } else { 9.0 }, if android { 20.0 } else { 7.0 })
                     .with_tooltip(
                         self.tooltip_manager,
                         "",
@@ -575,8 +622,8 @@ impl Widget for Social<'_> {
             },
             BattleMode::PvP => {
                 if Button::image(self.imgs.pvp_on)
-                    .w_h(26.0, 26.0)
-                    .bottom_right_with_margins_on(state.ids.frame, 9.0, 7.0)
+                    .w_h(if android { 44.0 } else { 26.0 }, if android { 44.0 } else { 26.0 })
+                    .bottom_right_with_margins_on(state.ids.frame, if android { 14.0 } else { 9.0 }, if android { 20.0 } else { 7.0 })
                     .with_tooltip(
                         self.tooltip_manager,
                         "",
@@ -592,11 +639,12 @@ impl Widget for Social<'_> {
             },
         }
 
-        if self
-            .global_state
-            .settings
-            .interface
-            .toggle_draggable_windows
+        if !android
+            && self
+                .global_state
+                .settings
+                .interface
+                .toggle_draggable_windows
         {
             // Draggable area
             let draggable_dim = [social_window_size.x, 48.0];

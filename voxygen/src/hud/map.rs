@@ -36,6 +36,15 @@ use winit::event::MouseButton;
 widget_ids! {
     struct Ids {
         frame,
+        panel_fill,
+        panel_top,
+        panel_bottom,
+        panel_left,
+        panel_right,
+        panel_tl,
+        panel_tr,
+        panel_bl,
+        panel_br,
         bg,
         icon,
         close,
@@ -295,26 +304,52 @@ impl Widget for Map<'_> {
         // (886 desktop units clipped top/bottom); buttons and
         // fonts keep desktop size so they stay finger-readable.
         let frame_k = if cfg!(target_os = "android") { 0.797 } else { 1.0 };
+        // Android23 window rule: alone = large like chat,
+        // near-fullscreen frame; questlog rail left, map fills
+        // the rest, no overlap/overflow.
+        let android = cfg!(target_os = "android");
+        let (frame_w, frame_h) = if android {
+            ((ui.win_w - 16.0).max(1.0), (ui.win_h - 16.0).max(1.0))
+        } else {
+            (1202.0, 886.0)
+        };
         Image::new(self.imgs.map_bg)
-            .w_h(1202.0 * frame_k, 886.0 * frame_k)
-            .mid_top_with_margin_on(ui.window, 5.0)
+            .w_h(frame_w, frame_h)
+            .mid_top_with_margin_on(ui.window, if android { 8.0 } else { 5.0 })
             .color(Some(UI_MAIN))
             .set(state.ids.bg, ui);
 
         Image::new(self.imgs.map_frame)
-            .w_h(1202.0 * frame_k, 886.0 * frame_k)
+            .w_h(frame_w, frame_h)
             .middle_of(state.ids.bg)
             .color(Some(UI_HIGHLIGHT_0))
             .set(state.ids.frame, ui);
 
+
         // Map Content Alignment
-        Rectangle::fill_with([814.0 * frame_k, 834.0 * frame_k], color::TRANSPARENT)
-            .top_left_with_margins_on(state.ids.frame, 46.0 * frame_k, 240.0 * frame_k)
+        Rectangle::fill_with(
+            [
+                // Android27: clear of quest rail (240) AND
+                // filter rail (220 at right) — was frame_w-256,
+                // running under the filters.
+                if android { frame_w - 476.0 } else { 814.0 },
+                if android { frame_h - 120.0 } else { 834.0 },
+            ],
+            color::TRANSPARENT,
+        )
+        .top_left_with_margins_on(
+            state.ids.frame,
+            if android { 48.0 } else { 46.0 },
+            if android { 240.0 } else { 240.0 },
+        )
             .set(state.ids.map_align, ui);
 
         // Questlog Content Alignment
-        Rectangle::fill_with([232.0 * frame_k, 814.0 * frame_k], color::TRANSPARENT)
-            .top_left_with_margins_on(state.ids.frame, 44.0 * frame_k, 2.0)
+        Rectangle::fill_with(
+            [232.0, if android { frame_h - 120.0 } else { 814.0 }],
+            color::TRANSPARENT,
+        )
+        .top_left_with_margins_on(state.ids.frame, 44.0, 2.0)
             .set(state.ids.qlog_align, ui);
 
         // Icon
@@ -378,7 +413,12 @@ impl Widget for Map<'_> {
             .get(self.client.entity())
             .map_or(Vec3::zero(), |pos| pos.0);
 
-        let map_size = Vec2::new(760.0 * frame_k, 760.0 * frame_k);
+        let map_size = if android {
+            let side = (frame_h - 118.0).min(frame_w - 496.0).max(200.0);
+            Vec2::new(side, side)
+        } else {
+            Vec2::new(760.0, 760.0)
+        };
 
         let player_pos_chunks =
             player_pos.xy().map(|x| x as f64) / TerrainChunkSize::RECT_SIZE.map(|x| x as f64);
@@ -1617,7 +1657,7 @@ impl Widget for Map<'_> {
         let recenter: bool = drag.x != 0.0 || drag.y != 0.0;
         if Button::image(self.imgs.button)
             .w_h(92.0, icon_size.y)
-            .mid_bottom_with_margin_on(state.ids.map_layers[0], -36.0)
+            .mid_bottom_with_margin_on(state.ids.frame, if android { 40.0 } else { -36.0 })
             .hover_image(if recenter {
                 self.imgs.button_hover
             } else {
@@ -1649,7 +1689,7 @@ impl Widget for Map<'_> {
         };
 
         Image::new(self.imgs.m_move_ico)
-            .bottom_left_with_margins_on(state.ids.map_layers[0], -36.0, 0.0)
+            .bottom_left_with_margins_on(state.ids.frame, if android { 40.0 } else { -36.0 }, if android { 248.0 } else { 0.0 })
             .w_h(icon_size.x, icon_size.y)
             .color(Some(UI_HIGHLIGHT_0))
             .set(state.ids.drag_ico, ui);
@@ -1694,7 +1734,7 @@ impl Widget for Map<'_> {
             .w_h(92.0, icon_size.y)
             .hover_image(self.imgs.button_hover)
             .press_image(self.imgs.button_press)
-            .bottom_right_with_margins_on(state.ids.map_layers[0], -36.0, 0.0)
+            .bottom_right_with_margins_on(state.ids.frame, if android { 40.0 } else { -36.0 }, if android { 16.0 } else { 0.0 })
             .with_tooltip(
                 self.tooltip_manager,
                 &i18n.get_msg("hud-map-change_map_mode"),

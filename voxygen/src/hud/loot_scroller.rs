@@ -269,6 +269,13 @@ impl Widget for LootScroller<'_> {
                 });
             }
 
+            // Android21 (James: system/pickup messages should
+            // fade away too): like chat toasts — full 6s, fade
+            // out by 9s, then gone. Hover/auto-show are ignored
+            // on Android: the synthetic mouse parks wherever
+            // the last touch was, and if that spot is over this
+            // box the hover refresh pinned messages forever.
+            let android = cfg!(target_os = "android");
             let hover_age = state
                 .last_hover_pulse
                 .map_or(1.0, |t| (self.pulse - t) / HOVER_FADE_OUT_TIME);
@@ -276,17 +283,33 @@ impl Widget for LootScroller<'_> {
                 .last_auto_show_pulse
                 .map_or(1.0, |t| (self.pulse - t) / AUTO_SHOW_FADE_OUT_TIME);
 
-            let show_all_age = hover_age.min(auto_show_age);
+            let show_all_age = if android {
+                1.0
+            } else {
+                hover_age.min(auto_show_age)
+            };
 
             let messages_to_display = state
                 .messages
                 .iter()
                 .rev()
                 .map(|(message, t)| {
-                    let age = (self.pulse - t) / MESSAGE_FADE_OUT_TIME;
+                    // age is seconds on Android, a 0..1 fraction
+                    // of MESSAGE_FADE_OUT_TIME on desktop.
+                    let age = if android {
+                        self.pulse - t
+                    } else {
+                        (self.pulse - t) / MESSAGE_FADE_OUT_TIME
+                    };
                     (message, age)
                 })
-                .filter(|(_, age)| age.min(show_all_age) < 1.0)
+                .filter(|(_, age)| {
+                    if android {
+                        *age < 9.0
+                    } else {
+                        age.min(show_all_age) < 1.0
+                    }
+                })
                 .collect::<Vec<_>>();
 
             let (mut list_messages, _) = List::flow_up(messages_to_display.len())
@@ -322,9 +345,21 @@ impl Widget for LootScroller<'_> {
                     taken_by,
                 } = message;
 
-                let alpha = 1.0 - age.min(show_all_age).powi(4);
+                let alpha = if cfg!(target_os = "android") {
+                    if age <= 6.0 {
+                        1.0
+                    } else {
+                        (1.0 - (age - 6.0) / 3.0).clamp(0.0, 1.0)
+                    }
+                } else {
+                    1.0 - age.min(show_all_age).powi(4)
+                };
 
-                let brightness = 1.0 / (age / 0.05 - 1.0).abs().clamp(0.01, 1.0);
+                let brightness = if cfg!(target_os = "android") {
+                    1.0
+                } else {
+                    1.0 / (age / 0.05 - 1.0).abs().clamp(0.01, 1.0)
+                };
 
                 let shade_color = |color: Color| {
                     let color::Hsla(hue, sat, lum, alp) = color.to_hsl();

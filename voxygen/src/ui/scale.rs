@@ -72,7 +72,27 @@ impl Scale {
                 // TODO: Reconsider iced UI scaling. Iced should support more adaptive widget
                 // scaling, and a RelativeToWindow may not be needed at all. But either way, the
                 // current iced scaling has problems that need addressing.
-                ScaleMode::RelativeToWindow(dims) => f64::from(self.physical_resolution.y) / dims.y,
+                ScaleMode::RelativeToWindow(dims) => {
+                    #[cfg(target_os = "android")]
+                    {
+                        // Responsive: actual size + density + aspect,
+                        // clamped (see ui::responsive). Height-only
+                        // scaling clipped windows on wide/short and
+                        // portrait displays.
+                        super::responsive::android_scale_factor(
+                            [
+                                f64::from(self.physical_resolution.x),
+                                f64::from(self.physical_resolution.y),
+                            ],
+                            self.scale_factor,
+                            [dims.x, dims.y],
+                        )
+                    }
+                    #[cfg(not(target_os = "android"))]
+                    {
+                        f64::from(self.physical_resolution.y) / dims.y
+                    }
+                }
             }
     }
 

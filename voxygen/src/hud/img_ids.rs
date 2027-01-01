@@ -911,6 +911,14 @@ image_ids! {
         chat_group: "voxygen.element.ui.chat.icons.group", // unused
         chat_region: "voxygen.element.ui.chat.icons.region", // unused
         chat_say: "voxygen.element.ui.chat.icons.say", // unused
+        // Android touch-button icons (real Veloren assets)
+        touch_dodge: "voxygen.element.skills.skilltree.skill_dodge",
+        // Android12: created in Veloren skill-icon style (no jump
+        // asset existed); leaping figure on the skill_dodge stone
+        // gradient, same palette.
+        touch_jump: "voxygen.element.skills.skilltree.skill_jump",
+        touch_trade: "voxygen.element.animation.loaders.coins1",
+        touch_glider: "voxygen.element.ui.crafting.icons.gliders",
         chat_tell: "voxygen.element.ui.chat.icons.tell", // unused
         chat_world: "voxygen.element.ui.chat.icons.world", // unused
 

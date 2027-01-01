@@ -104,6 +104,10 @@ pub struct SessionState {
     key_state: KeyState,
     inputs: comp::ControllerInputs,
     inputs_state: HashSet<GameInput>,
+    /// Android tap-jump held pulse release (android17): a
+    /// same-frame press+release may cancel before the
+    /// character tick samples Jump, so hold 200ms.
+    touch_jump_release: Option<std::time::Instant>,
     selected_block: Block,
     walk_forward_dir: Vec2<f32>,
     walk_right_dir: Vec2<f32>,
@@ -178,6 +182,7 @@ impl SessionState {
             key_state: KeyState::default(),
             inputs: comp::ControllerInputs::default(),
             inputs_state: HashSet::new(),
+            touch_jump_release: None,
             hud,
             selected_block: Block::new(BlockKind::Misc, Rgb::broadcast(255)),
             walk_forward_dir,
@@ -580,8 +585,18 @@ impl PlayState for SessionState {
         }
     }
 
-    fn tick(&mut self, global_state: &mut GlobalState, events: Vec<Event>) -> PlayStateResult {
+    fn tick(&mut self, global_state: &mut GlobalState, mut events: Vec<Event>) -> PlayStateResult {
         span!(_guard, "tick", "<Session as PlayState>::tick");
+        if self
+            .touch_jump_release
+            .is_some_and(|t| std::time::Instant::now() >= t)
+        {
+            self.touch_jump_release = None;
+            for input in [GameInput::Jump, GameInput::SwimUp, GameInput::WallJump] {
+                events.push(Event::InputUpdate(input, false));
+            }
+            tracing::info!(target: "touch_gesture", "tap jump released");
+        }
         // TODO: let mut client = self.client.borrow_mut();
         // TODO: can this be a method on the session or are there borrowcheck issues?
         let (client_presence, client_type, client_registered) = {
@@ -724,6 +739,116 @@ impl PlayState for SessionState {
                 },
             }
 
+            // Publish prompt state for touch taps (android20):
+            // riding/sitting tap anywhere deactivates; a
+            // prompted interactable triggers ONLY when the tap
+            // lands on the object/character itself, so project
+            // each candidate's world centre to screen space
+            // (same proj*view*translation(-focus_trunc) the HUD
+            // uses) with a radius from its projected size.
+            // Tap elsewhere near a prompt = normal jump/roll.
+            global_state.window.touch.prompt_deactivate = client.is_riding()
+                || client
+                    .state()
+                    .ecs()
+                    .read_storage::<comp::CharacterState>()
+                    .get(client.entity())
+                    .is_some_and(|cs| cs.is_sitting());
+            {
+                let camera::Dependents {
+                    view_mat, proj_mat, ..
+                } = self.scene.camera().dependents();
+                let focus_off = self.scene.camera().get_focus_pos().map(f32::trunc);
+                let phys = global_state.window.window().inner_size();
+                let aspect = phys.width.max(1) as f32 / phys.height.max(1) as f32;
+                let project = |world: Vec3<f32>| -> Option<Vec2<f32>> {
+                    let clip = proj_mat
+                        * view_mat
+                        * Vec4::new(
+                            world.x - focus_off.x,
+                            world.y - focus_off.y,
+                            world.z - focus_off.z,
+                            1.0,
+                        );
+                    if clip.w <= 0.01 {
+                        return None; // behind camera
+                    }
+                    let ndc = Vec2::new(clip.x / clip.w, clip.y / clip.w);
+                    if ndc.x.abs() > 1.3 || ndc.y.abs() > 1.3 {
+                        return None; // well off screen
+                    }
+                    Some(Vec2::new((ndc.x + 1.0) / 2.0, (1.0 - ndc.y) / 2.0))
+                };
+                let ecs = client.state().ecs();
+                let interpolated =
+                    ecs.read_storage::<crate::ecs::comp::Interpolated>();
+                let bodies = ecs.read_storage::<comp::Body>();
+                let colliders = ecs.read_storage::<comp::Collider>();
+                let id_maps = ecs.read_resource::<common::uid::IdMaps>();
+                let terrain = client.state().terrain();
+                let mut targets = Vec::new();
+                for (input, (_, interactable)) in &self.interactables.input_map {
+                    if matches!(
+                        input,
+                        GameInput::Primary
+                            | GameInput::Trade
+                            | GameInput::StayFollow
+                    ) {
+                        continue;
+                    }
+                    // (world centre, half height) of the target.
+                    let centre_half = match interactable {
+                        Interactable::Entity { entity, .. } => {
+                            interpolated.get(*entity).map(|interp| {
+                                let height = bodies
+                                    .get(*entity)
+                                    .map(|b| b.dimensions().z)
+                                    .unwrap_or(1.8)
+                                    .clamp(0.3, 12.0);
+                                (
+                                    interp.pos + Vec3::unit_z() * (height / 2.0),
+                                    height / 2.0,
+                                )
+                            })
+                        },
+                        Interactable::Block { volume_pos, .. } => volume_pos
+                            .get_block_and_transform(
+                                &terrain,
+                                &id_maps,
+                                |e| {
+                                    interpolated
+                                        .get(e)
+                                        .map(|i| (comp::Pos(i.pos), i.ori))
+                                },
+                                &colliders,
+                            )
+                            .map(|(mat, _)| {
+                                (mat.mul_point(Vec3::broadcast(0.5)), 0.5)
+                            }),
+                    };
+                    let Some((centre, half)) = centre_half else {
+                        continue;
+                    };
+                    let Some(center) = project(centre) else {
+                        continue;
+                    };
+                    // Radius from projected vertical extent;
+                    // touch applies an 80dp floor.
+                    let radius_frac_h = project(centre + Vec3::unit_z() * half)
+                        .map(|top| {
+                            let d = top - center;
+                            ((d.x * aspect).powi(2) + d.y.powi(2)).sqrt()
+                        })
+                        .unwrap_or(0.0);
+                    targets.push(crate::touch::PromptTarget {
+                        input: *input,
+                        center,
+                        radius_frac_h,
+                    });
+                }
+                global_state.window.touch.prompt_targets = targets;
+            }
+
             drop(client);
 
             self.maybe_auto_zoom_lock(
@@ -764,6 +889,81 @@ impl PlayState for SessionState {
             self.target_entity = entity_target.map(|t| t.kind.0);
 
             let controlling_char = self.controlling_char();
+
+            // Android tap precedence (James android17/20):
+            // riding/sitting tap anywhere deactivates
+            // (unmount/stand); a tap that landed on a prompted
+            // interactable itself interacts; any other tap =
+            // Jump (Jump/SwimUp/WallJump, held 200ms), even
+            // near a prompt and including sword drawn — screen
+            // tap never swings; swing is Sword-button only.
+            let mut resolved_events: Vec<Event> = Vec::new();
+            for event in events {
+                if let Event::TouchTapPreferred(tapped) = event {
+                    enum TapOutcome {
+                        Input(GameInput),
+                        Jump,
+                    }
+                    let outcome = {
+                        let client = self.client.borrow();
+                        if client.is_riding() {
+                            TapOutcome::Input(GameInput::Mount)
+                        } else if client
+                            .state()
+                            .ecs()
+                            .read_storage::<comp::CharacterState>()
+                            .get(client.entity())
+                            .is_some_and(|cs| cs.is_sitting())
+                        {
+                            TapOutcome::Input(GameInput::Sit)
+                        } else if let Some(input) = tapped {
+                            // Tap hit this interactable on
+                            // screen; fire it if still prompted.
+                            if self.interactables.input_map.contains_key(&input)
+                            {
+                                TapOutcome::Input(input)
+                            } else {
+                                tracing::info!(
+                                    target: "touch_gesture",
+                                    ?input,
+                                    "tap prompt stale (no longer in range) -> jump"
+                                );
+                                TapOutcome::Jump
+                            }
+                        } else {
+                            TapOutcome::Jump
+                        }
+                    };
+                    match outcome {
+                        TapOutcome::Input(input) => {
+                            tracing::info!(target: "touch_gesture", ?input, "tap preferred resolved");
+                            resolved_events.push(Event::InputUpdate(input, true));
+                            resolved_events.push(Event::InputUpdate(input, false));
+                        },
+                        TapOutcome::Jump => {
+                            tracing::info!(target: "touch_gesture", "tap -> jump (held 200ms)");
+                            for input in [
+                                GameInput::Jump,
+                                GameInput::SwimUp,
+                                GameInput::WallJump,
+                            ] {
+                                resolved_events.push(Event::InputUpdate(input, true));
+                            }
+                            // Don't schedule a release that would
+                            // cancel a keyboard-held Space.
+                            if !self.inputs_state.contains(&GameInput::Jump) {
+                                self.touch_jump_release = Some(
+                                    std::time::Instant::now()
+                                        + std::time::Duration::from_millis(200),
+                                );
+                            }
+                        },
+                    }
+                } else {
+                    resolved_events.push(event);
+                }
+            }
+            let events = resolved_events;
 
             // Handle window events.
             for event in events {

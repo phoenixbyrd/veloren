@@ -115,6 +115,28 @@ struct Runner {
     /// phone log shows exactly when/why cluster routing changed.
     #[cfg(target_os = "android")]
     last_touch_mode: &'static str,
+    /// Android chat X: pointer that went down inside the X rect
+    /// (touch-layer hit test, android15); release inside closes.
+    #[cfg(target_os = "android")]
+    chat_close_touch: Option<u64>,
+    /// Android chat input row: pointer down inside the input
+    /// rect (touch-layer hit test, android24); release inside
+    /// requests field focus + keyboard.
+    #[cfg(target_os = "android")]
+    chat_input_touch: Option<u64>,
+    /// Android settings X: pointer down inside the X rect
+    /// (touch-layer hit test, android21); release inside
+    /// closes via Escape (toggle_windows path).
+    #[cfg(target_os = "android")]
+    settings_close_touch: Option<u64>,
+    /// Android25: generic window X (map/diary/social/bag/
+    /// crafting/trade): pointer down inside a published X
+    /// rect + window name; release inside closes via Escape.
+    #[cfg(target_os = "android")]
+    window_close_touch: Option<(u64, &'static str)>,
+    /// Android chat touch logging throttle for Moved events.
+    #[cfg(target_os = "android")]
+    chat_touch_log_count: u32,
     // Used to ignore every other `MainEventsCleared`
     // This is a workaround for a bug on macos in which mouse motion events are only
     // reported every other cycle of the event loop
@@ -150,11 +172,23 @@ impl Runner {
             menu_press: None,
             #[cfg(target_os = "android")]
             last_touch_mode: "",
+            #[cfg(target_os = "android")]
+            chat_close_touch: None,
+            #[cfg(target_os = "android")]
+            chat_input_touch: None,
+            #[cfg(target_os = "android")]
+            settings_close_touch: None,
+            #[cfg(target_os = "android")]
+            window_close_touch: None,
+            #[cfg(target_os = "android")]
+            chat_touch_log_count: 0,
         }
     }
 
     fn on_suspended(&mut self) {
         self.suspended = true;
+        // Android23: no catch-up burst on return.
+        self.global_state.clock.reset_after_pause();
         #[cfg(target_os = "android")]
         {
             crate::android::note_ime_hidden_by_user();
@@ -166,6 +200,7 @@ impl Runner {
 
     fn on_resumed(&mut self) {
         self.suspended = false;
+        self.global_state.clock.reset_after_pause();
         self.global_state.window.on_resumed();
         let volume = self.global_state.settings.audio.master_volume.get_checked();
         self.global_state.audio.set_master_volume(volume);
@@ -203,6 +238,78 @@ impl Runner {
             self.global_state.window.handle_touch_controls(touch);
             return;
         }
+        // Android25: every window's X handled in the touch
+        // layer (rects published by HUD), before map/chat
+        // routing can swallow the tap. Release inside the
+        // same rect closes via Escape (toggle_windows /
+        // trade-decline path), logged by window name.
+        {
+            let (x, y) = (touch.location.x as f32, touch.location.y as f32);
+            let hit = self
+                .global_state
+                .window
+                .touch_window_close_rects
+                .iter()
+                .find(|(_, [x0, y0, x1, y1])| {
+                    x >= *x0 && x <= *x1 && y >= *y0 && y <= *y1
+                })
+                .map(|(name, _)| *name);
+            match touch.phase {
+                TouchPhase::Started if hit.is_some() => {
+                    self.window_close_touch = Some((touch.id, hit.unwrap()));
+                    return;
+                },
+                TouchPhase::Ended
+                    if self.window_close_touch.map(|(id, _)| id)
+                        == Some(touch.id) =>
+                {
+                    let (_, name) = self.window_close_touch.take().unwrap();
+                    if hit == Some(name) {
+                        tracing::info!(
+                            target: "touch_gesture",
+                            "window X tap (touch layer) -> closed window={name} x={x:.0} y={y:.0}"
+                        );
+                        self.global_state
+                            .window
+                            .touch_window_close_rects
+                            .clear();
+                        self.global_state.window.touch_map_open = false;
+                        self.global_state.window.send_event(
+                            Event::InputUpdate(
+                                crate::game_input::GameInput::Escape,
+                                true,
+                            ),
+                        );
+                        self.global_state.window.send_event(
+                            Event::InputUpdate(
+                                crate::game_input::GameInput::Escape,
+                                false,
+                            ),
+                        );
+                    } else {
+                        tracing::info!(
+                            target: "touch_gesture",
+                            "window X tap released outside rect window={name} x={x:.0} y={y:.0}"
+                        );
+                    }
+                    return;
+                },
+                TouchPhase::Cancelled
+                    if self.window_close_touch.map(|(id, _)| id)
+                        == Some(touch.id) =>
+                {
+                    self.window_close_touch = None;
+                    return;
+                },
+                TouchPhase::Moved
+                    if self.window_close_touch.map(|(id, _)| id)
+                        == Some(touch.id) =>
+                {
+                    return;
+                },
+                _ => {},
+            }
+        }
         // Full map: one finger = synthetic mouse (existing drag-pan
         // and buttons), two fingers = pinch zoom on the same
         // map_zoom the mouse wheel drives.
@@ -220,20 +327,222 @@ impl Runner {
         // the overlay hides the cluster so nothing looks tappable
         // but dead. Sending, Chat again, Menu, or system Back all
         // close it and restore gameplay routing immediately.
-        if self.global_state.window.touch_typing {
-            self.note_touch_mode("chat-typing");
-            let pos = vek::Vec2::new(touch.location.x as f32, touch.location.y as f32);
-            if touch.phase == TouchPhase::Started
-                && self.global_state.window.touch_hits_utility(
-                    pos,
-                    &[
-                        crate::game_input::GameInput::Chat,
-                        crate::game_input::GameInput::Escape,
-                    ],
-                )
-            {
-                self.global_state.window.handle_touch_controls(touch);
-                return;
+        // Android21 fullscreen settings: close X handled in
+        // the touch layer (rect published by HUD from the
+        // visual's constants, like chat X). Other touches
+        // fall through to synthetic mouse below; vertical
+        // drags there become wheel scroll (see Moved).
+        if self.global_state.window.touch_settings_open {
+            self.note_touch_mode("settings");
+            let (x, y) = (touch.location.x as f32, touch.location.y as f32);
+            let rect = self.global_state.window.touch_settings_close_rect;
+            let in_x = rect.is_some_and(|[x0, y0, x1, y1]| {
+                x >= x0 && x <= x1 && y >= y0 && y <= y1
+            });
+            match touch.phase {
+                TouchPhase::Started if in_x => {
+                    self.settings_close_touch = Some(touch.id);
+                    return;
+                },
+                TouchPhase::Ended
+                    if self.settings_close_touch == Some(touch.id) =>
+                {
+                    self.settings_close_touch = None;
+                    if in_x {
+                        tracing::info!(
+                            target: "touch_gesture",
+                            "settings X tap (touch layer) -> closed x={x:.0} y={y:.0}"
+                        );
+                        self.global_state.window.touch_settings_open =
+                            false;
+                        self.global_state.window.touch_settings_close_rect =
+                            None;
+                        self.global_state.window.send_event(
+                            Event::InputUpdate(
+                                crate::game_input::GameInput::Escape,
+                                true,
+                            ),
+                        );
+                        self.global_state.window.send_event(
+                            Event::InputUpdate(
+                                crate::game_input::GameInput::Escape,
+                                false,
+                            ),
+                        );
+                    } else {
+                        tracing::info!(
+                            target: "touch_gesture",
+                            "settings X tap released outside rect, not closing x={x:.0} y={y:.0}"
+                        );
+                    }
+                    return;
+                },
+                TouchPhase::Cancelled | TouchPhase::Moved
+                    if self.settings_close_touch == Some(touch.id) =>
+                {
+                    if touch.phase == TouchPhase::Cancelled {
+                        self.settings_close_touch = None;
+                    }
+                    return;
+                },
+                _ => {},
+            }
+        }
+        if self.global_state.window.touch_typing
+            || self.global_state.window.touch_chat_open
+        {
+            // Fullscreen chat window (android12): touches are
+            // synthetic mouse for the chat widgets — tabs,
+            // history scroll, text field (tap field = keyboard,
+            // opening the window alone never summons it).
+            self.note_touch_mode("chat-window");
+            // Android15: the close X is handled HERE, in the
+            // touch layer, not via conrod synthetic mouse. That
+            // path failed android11-14: HUD dropped Ui mouse
+            // events while cursor_grabbed && !typing, so the X
+            // (and tabs/field) never received taps. The rect is
+            // published by the HUD each frame from the same
+            // layout constants as the visual. Every chat touch
+            // is logged with coordinates + routing decision so
+            // a phone log proves where taps land.
+            if self.global_state.window.touch_chat_open {
+                let (x, y) = (touch.location.x as f32, touch.location.y as f32);
+                let rect = self.global_state.window.touch_chat_close_rect;
+                let in_x = rect.is_some_and(|[x0, y0, x1, y1]| {
+                    x >= x0 && x <= x1 && y >= y0 && y <= y1
+                });
+                let log_it = match touch.phase {
+                    TouchPhase::Moved => {
+                        self.chat_touch_log_count =
+                            self.chat_touch_log_count.wrapping_add(1);
+                        self.chat_touch_log_count % 30 == 0
+                    },
+                    _ => true,
+                };
+                if log_it {
+                    tracing::info!(
+                        target: "touch_gesture",
+                        "chat touch phase={:?} id={} x={:.0} y={:.0} in_x={} x_rect={:?} typing={}",
+                        touch.phase,
+                        touch.id,
+                        x,
+                        y,
+                        in_x,
+                        rect,
+                        self.global_state.window.touch_typing,
+                    );
+                }
+                match touch.phase {
+                    TouchPhase::Started if in_x => {
+                        self.chat_close_touch = Some(touch.id);
+                        return;
+                    },
+                    TouchPhase::Ended
+                        if self.chat_close_touch == Some(touch.id) =>
+                    {
+                        self.chat_close_touch = None;
+                        if in_x {
+                            tracing::info!(
+                                target: "touch_gesture",
+                                "chat X tap (touch layer) -> closed x={x:.0} y={y:.0}"
+                            );
+                            crate::android::note_ime_hidden_by_user();
+                            self.global_state.window.touch_chat_open = false;
+                            self.global_state.window.touch_chat_close_rect =
+                                None;
+                            // Same close path Back uses: Escape
+                            // InputUpdate; HUD unfocuses and
+                            // clears force_chat.
+                            self.global_state.window.send_event(
+                                Event::InputUpdate(
+                                    crate::game_input::GameInput::Escape,
+                                    true,
+                                ),
+                            );
+                            self.global_state.window.send_event(
+                                Event::InputUpdate(
+                                    crate::game_input::GameInput::Escape,
+                                    false,
+                                ),
+                            );
+                        } else {
+                            tracing::info!(
+                                target: "touch_gesture",
+                                "chat X tap released outside rect, not closing x={x:.0} y={y:.0}"
+                            );
+                        }
+                        return;
+                    },
+                    TouchPhase::Cancelled
+                        if self.chat_close_touch == Some(touch.id) =>
+                    {
+                        self.chat_close_touch = None;
+                        return;
+                    },
+                    TouchPhase::Moved
+                        if self.chat_close_touch == Some(touch.id) =>
+                    {
+                        return;
+                    },
+                    // Android24 input-row tap-to-focus: the
+                    // conrod TextEdit rect is only the text line
+                    // at the top of the row, so row taps below it
+                    // never focused (James log veloren_247:
+                    // repeated row taps, typing stayed false).
+                    // Whole row (minus Send) hit-tested here;
+                    // release inside requests focus, keyboard
+                    // follows the focus sync. Consumed so the
+                    // synthetic click cannot unfocus the field.
+                    TouchPhase::Started
+                        if self
+                            .global_state
+                            .window
+                            .touch_chat_input_rect
+                            .is_some_and(|[x0, y0, x1, y1]| {
+                                x >= x0 && x <= x1 && y >= y0 && y <= y1
+                            }) =>
+                    {
+                        self.chat_input_touch = Some(touch.id);
+                        return;
+                    },
+                    TouchPhase::Ended
+                        if self.chat_input_touch == Some(touch.id) =>
+                    {
+                        self.chat_input_touch = None;
+                        let in_input = self
+                            .global_state
+                            .window
+                            .touch_chat_input_rect
+                            .is_some_and(|[x0, y0, x1, y1]| {
+                                x >= x0 && x <= x1 && y >= y0 && y <= y1
+                            });
+                        if in_input {
+                            tracing::info!(
+                                target: "touch_gesture",
+                                "chat input row tap (touch layer) -> focus request x={x:.0} y={y:.0}"
+                            );
+                            self.global_state
+                                .window
+                                .touch_chat_focus_request = true;
+                            crate::android::request_ime_reassert();
+                        } else {
+                            tracing::info!(
+                                target: "touch_gesture",
+                                "chat input row tap released outside rect x={x:.0} y={y:.0}"
+                            );
+                        }
+                        return;
+                    },
+                    TouchPhase::Cancelled | TouchPhase::Moved
+                        if self.chat_input_touch == Some(touch.id) =>
+                    {
+                        if touch.phase == TouchPhase::Cancelled {
+                            self.chat_input_touch = None;
+                        }
+                        return;
+                    },
+                    _ => {},
+                }
             }
             // fall through to synthetic mouse below
         } else if self.global_state.window.is_cursor_grabbed()
@@ -270,6 +579,37 @@ impl Runner {
                 }
             },
             TouchPhase::Moved => {
+                // Android21 settings swipe-scroll: a vertical
+                // drag in the fullscreen settings window is
+                // injected as mouse wheel (conrod scroll_kids
+                // areas scroll on wheel; finger dy sign maps
+                // swipe-up -> wheel-down -> reveal below).
+                // Horizontal drags stay synthetic mouse so
+                // sliders still drag.
+                if self.global_state.window.touch_settings_open
+                    && self.global_state.window.touch_mouse_id
+                        == Some(touch.id)
+                    && let Some(press) = &self.menu_press
+                    && press.0 == touch.id
+                {
+                    let total_dy = touch.location.y - press.1.y;
+                    let total_dx = touch.location.x - press.1.x;
+                    let dy = touch.location.y - press.2.y;
+                    if total_dy.abs() > 24.0
+                        && total_dy.abs() > total_dx.abs()
+                        && dy != 0.0
+                    {
+                        self.dispatch_window_event(
+                            WindowEvent::MouseWheel {
+                                device_id: touch.device_id,
+                                delta: winit::event::MouseScrollDelta::PixelDelta(
+                                    winit::dpi::PhysicalPosition::new(0.0, dy),
+                                ),
+                                phase: winit::event::TouchPhase::Moved,
+                            },
+                        );
+                    }
+                }
                 if let Some(press) = &mut self.menu_press
                     && press.0 == touch.id
                 {
@@ -287,6 +627,20 @@ impl Runner {
                     self.menu_press = None;
                 }
                 if self.global_state.window.touch_mouse_id == Some(touch.id) {
+                    // Android24: log every synthetic-mouse tap
+                    // release (coords only, never typed content)
+                    // so a phone log proves where field taps land
+                    // in menus/windows; focus + keyboard transitions
+                    // are logged by the focus sync.
+                    tracing::info!(
+                        target: "touch_gesture",
+                        "menu/window tap release x={:.0} y={:.0} typing={} chat_open={} settings_open={}",
+                        touch.location.x,
+                        touch.location.y,
+                        self.global_state.window.touch_typing,
+                        self.global_state.window.touch_chat_open,
+                        self.global_state.window.touch_settings_open,
+                    );
                     // If this tap focused (or re-tapped) a text field,
                     // the post-tick sync shows/re-shows the keyboard.
                     crate::android::request_ime_reassert();
@@ -346,6 +700,7 @@ impl Runner {
                     }
                     let (a, b) = (self.map_pointers[0].1, self.map_pointers[1].1);
                     self.map_pinch_dist = Some((a - b).magnitude());
+                    tracing::info!(target: "touch_gesture", "map pinch start dist={:.0}", (a - b).magnitude());
                 }
             },
             TouchPhase::Moved => {
@@ -364,6 +719,7 @@ impl Runner {
                     {
                         let factor = f64::from(dist / prev);
                         if (factor - 1.0).abs() > 0.001 {
+                            tracing::info!(target: "touch_gesture", "map pinch scale factor={factor:.4} dist={dist:.0}");
                             self.global_state
                                 .window
                                 .send_event(Event::MapPinchZoom(factor, (a + b) / 2.0));
@@ -379,8 +735,8 @@ impl Runner {
             },
             TouchPhase::Ended | TouchPhase::Cancelled => {
                 self.map_pointers.retain(|(id, _)| *id != touch.id);
-                if self.map_pointers.len() < 2 {
-                    self.map_pinch_dist = None;
+                if self.map_pointers.len() < 2 && self.map_pinch_dist.take().is_some() {
+                    tracing::info!(target: "touch_gesture", "map pinch end (zoom stays)");
                 }
                 if self.global_state.window.touch_mouse_id == Some(touch.id) {
                     self.global_state.window.touch_mouse_id = None;
@@ -451,9 +807,11 @@ impl Runner {
         {
             window.send_event(Event::IcedUi(iced_event));
         }
+        self.global_state.window.synthetic_touch_mouse = true;
         self.global_state
             .window
             .handle_window_event(event, &mut self.global_state.settings);
+        self.global_state.window.synthetic_touch_mouse = false;
     }
 
     fn handle(
@@ -519,8 +877,10 @@ impl Runner {
         {
             if key_event.state == winit::event::ElementState::Pressed {
                 crate::android::note_ime_hidden_by_user();
-                if self.global_state.window.touch_typing {
-                    tracing::info!("Back pressed while chat typing: closing chat");
+                if self.global_state.window.touch_typing
+                    || self.global_state.window.touch_chat_open
+                {
+                    tracing::info!("Back pressed while chat open: closing chat");
                     self.global_state.window.send_event(Event::InputUpdate(
                         crate::game_input::GameInput::Escape,
                         true,
@@ -612,6 +972,9 @@ impl Runner {
                 span!(_guard, "Handle WindowEvent");
 
                 if let winit::event::WindowEvent::Focused(focused) = event {
+                    // Android23: focus loss/gain must not speed the
+                    // game up on return; reset frame pacing.
+                    global_state.clock.reset_after_pause();
                     global_state.audio.set_master_volume(if focused {
                         global_state.settings.audio.master_volume.get_checked()
                     } else {

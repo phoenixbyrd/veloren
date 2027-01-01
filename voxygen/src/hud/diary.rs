@@ -53,6 +53,15 @@ const ART_SIZE: [f64; 2] = [320.0, 320.0];
 widget_ids! {
     pub struct Ids {
         frame,
+        panel_fill,
+        panel_top,
+        panel_bottom,
+        panel_left,
+        panel_right,
+        panel_tl,
+        panel_tr,
+        panel_bl,
+        panel_br,
         bg,
         icon,
         close,
@@ -416,17 +425,26 @@ impl Widget for Diary<'_> {
         //Animation timer Frame
         let frame_ani = (self.pulse * 4.0/* speed factor */).cos() * 0.5 + 0.8;
 
+        // Android23 window rule: alone = large like chat,
+        // near-fullscreen; content centred inside, no overflow.
+        let android = cfg!(target_os = "android");
+        let (frame_w, frame_h) = if android {
+            ((ui.win_w - 16.0).max(1.0), (ui.win_h - 16.0).max(1.0))
+        } else {
+            (1202.0, 886.0)
+        };
         Image::new(self.imgs.diary_bg)
-            .w_h(1202.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 }, 886.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 })
-            .mid_top_with_margin_on(ui.window, 5.0)
+            .w_h(frame_w, frame_h)
+            .mid_top_with_margin_on(ui.window, if android { 8.0 } else { 5.0 })
             .color(Some(UI_MAIN))
             .set(state.ids.bg, ui);
 
         Image::new(self.imgs.diary_frame)
-            .w_h(1202.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 }, 886.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 })
+            .w_h(frame_w, frame_h)
             .middle_of(state.ids.bg)
             .color(Some(UI_HIGHLIGHT_0))
             .set(state.ids.frame, ui);
+
 
         // Icon
         Image::new(self.imgs.spellbook_button)
@@ -455,8 +473,14 @@ impl Widget for Diary<'_> {
             .set(state.ids.title, ui);
 
         // Content Alignment
-        Rectangle::fill_with([599.0 * 2.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 }, 419.0 * 2.0 * if cfg!(target_os = "android") { 0.797 } else { 1.0 }], color::TRANSPARENT)
-            .mid_top_with_margin_on(state.ids.frame, if cfg!(target_os = "android") { 37.0 } else { 46.0 })
+        Rectangle::fill_with(
+            [
+                if android { (frame_w - 140.0).min(1198.0) } else { 1198.0 },
+                if android { frame_h - 60.0 } else { 838.0 },
+            ],
+            color::TRANSPARENT,
+        )
+        .mid_top_with_margin_on(state.ids.frame, if android { 48.0 } else { 46.0 })
             .set(state.ids.content_align, ui);
 
         // Contents
@@ -814,7 +838,7 @@ impl Widget for Diary<'_> {
 
                 // Background Art
                 Image::new(self.imgs.book_bg)
-                    .w_h(299.0 * 4.0, 184.0 * 4.0)
+                    .w_h(if cfg!(target_os = "android") { 975.0 } else { 299.0 * 4.0 }, if cfg!(target_os = "android") { 600.0 } else { 184.0 * 4.0 })
                     .mid_top_with_margin_on(state.ids.content_align, 4.0)
                     //.graphics_for(state.ids.content_align)
                     .set(state.ids.spellbook_art, ui);
@@ -823,10 +847,10 @@ impl Widget for Diary<'_> {
                     .mid_bottom_with_margin_on(state.ids.content_align, 8.0)
                     .set(state.ids.spellbook_skills_bg, ui);
 
-                Rectangle::fill_with([299.0 * 2.0, 184.0 * 4.0], color::TRANSPARENT)
+                Rectangle::fill_with([if cfg!(target_os = "android") { 487.0 } else { 299.0 * 2.0 }, if cfg!(target_os = "android") { 600.0 } else { 184.0 * 4.0 }], color::TRANSPARENT)
                     .top_left_with_margins_on(state.ids.spellbook_art, 0.0, 0.0)
                     .set(state.ids.sb_page_left_align, ui);
-                Rectangle::fill_with([299.0 * 2.0, 184.0 * 4.0], color::TRANSPARENT)
+                Rectangle::fill_with([if cfg!(target_os = "android") { 487.0 } else { 299.0 * 2.0 }, if cfg!(target_os = "android") { 600.0 } else { 184.0 * 4.0 }], color::TRANSPARENT)
                     .top_right_with_margins_on(state.ids.spellbook_art, 0.0, 0.0)
                     .set(state.ids.sb_page_right_align, ui);
 
@@ -1168,7 +1192,7 @@ impl Widget for Diary<'_> {
             DiarySection::Character => {
                 // Background Art
                 Image::new(self.imgs.book_bg)
-                    .w_h(299.0 * 4.0, 184.0 * 4.0)
+                    .w_h(if cfg!(target_os = "android") { 975.0 } else { 299.0 * 4.0 }, if cfg!(target_os = "android") { 600.0 } else { 184.0 * 4.0 })
                     .mid_top_with_margin_on(state.ids.content_align, 4.0)
                     .set(state.ids.spellbook_art, ui);
 
@@ -1370,14 +1394,14 @@ impl Widget for Diary<'_> {
             DiarySection::Recipes => {
                 // Background Art
                 Image::new(self.imgs.book_bg)
-                    .w_h(299.0 * 4.0, 184.0 * 4.0)
+                    .w_h(if cfg!(target_os = "android") { 975.0 } else { 299.0 * 4.0 }, if cfg!(target_os = "android") { 600.0 } else { 184.0 * 4.0 })
                     .mid_top_with_margin_on(state.ids.content_align, 4.0)
                     .set(state.ids.spellbook_art, ui);
 
-                Rectangle::fill_with([299.0 * 2.0, 184.0 * 4.0], color::TRANSPARENT)
+                Rectangle::fill_with([if cfg!(target_os = "android") { 487.0 } else { 299.0 * 2.0 }, if cfg!(target_os = "android") { 600.0 } else { 184.0 * 4.0 }], color::TRANSPARENT)
                     .top_left_with_margins_on(state.ids.spellbook_art, 0.0, 0.0)
                     .set(state.ids.sb_page_left_align, ui);
-                Rectangle::fill_with([299.0 * 2.0, 184.0 * 4.0], color::TRANSPARENT)
+                Rectangle::fill_with([if cfg!(target_os = "android") { 487.0 } else { 299.0 * 2.0 }, if cfg!(target_os = "android") { 600.0 } else { 184.0 * 4.0 }], color::TRANSPARENT)
                     .top_right_with_margins_on(state.ids.spellbook_art, 0.0, 0.0)
                     .set(state.ids.sb_page_right_align, ui);
 

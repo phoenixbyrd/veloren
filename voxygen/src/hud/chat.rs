@@ -57,6 +57,21 @@ pub fn show_in_chatbox(msg: &ChatMsg) -> bool {
 
 pub const MAX_MESSAGES: usize = 100;
 
+/// Android fullscreen chat close-X geometry (UI units): square
+/// button inset from the window's top-right corner. Single
+/// source for the conrod visual (below) and the rect the HUD
+/// publishes to the touch layer, which handles the tap directly
+/// (android15: the synthetic-mouse path never delivered it).
+pub const ANDROID_CHAT_CLOSE_SIZE: f64 = 84.0;
+pub const ANDROID_CHAT_CLOSE_MARGIN: f64 = 16.0;
+/// Android fullscreen chat input row geometry (UI units): row
+/// height, window margin, Send button width. Single source for
+/// the layout below and the input rect the HUD publishes to the
+/// touch layer (android24 tap-to-focus fix).
+pub const ANDROID_CHAT_INPUT_ROW_H: f64 = 80.0;
+pub const ANDROID_CHAT_INPUT_MARGIN: f64 = 40.0;
+pub const ANDROID_CHAT_SEND_W: f64 = 80.0;
+
 /// Chat messages received from the client before entering the
 /// `SessionState`.
 ///
@@ -110,6 +125,7 @@ widget_ids! {
         chat_arrow,
         chat_icon_align,
         chat_icons[],
+        chat_line_bgs[],
         chat_badges[],
 
         chat_tab_align,
@@ -122,6 +138,17 @@ widget_ids! {
         // Android chat window Send / close-X buttons
         chat_send,
         chat_close,
+        chat_frame,
+        chat_border_top,
+        chat_border_bottom,
+        chat_border_left,
+        chat_border_right,
+        chat_corner_tl,
+        chat_corner_tr,
+        chat_corner_bl,
+        chat_corner_br,
+        chat_window_bg,
+        chat_input_hint,
     }
 }
 
@@ -147,6 +174,9 @@ pub struct Chat<'a> {
 
     localized_strings: &'a Localization,
     clear_messages: bool,
+    /// Android fullscreen chat window open (force_chat). Open is
+    /// NOT typing: keyboard only when the field is tapped.
+    android_window: bool,
 }
 
 impl<'a> Chat<'a> {
@@ -176,7 +206,13 @@ impl<'a> Chat<'a> {
             localized_strings,
             scale,
             clear_messages,
+            android_window: false,
         }
+    }
+
+    pub fn android_window(mut self, open: bool) -> Self {
+        self.android_window = open;
+        self
     }
 
     pub fn prepare_tab_completion(mut self, input: String) -> Self {
@@ -311,32 +347,37 @@ impl Widget for Chat<'_> {
         // the window bottom (input row) sits above the keyboard;
         // the layout is anchored from the top utility row down, so
         // it stays visible in the resized surface too.
-        let keyboard_capturer_early = ui.global_input().current.widget_capturing_keyboard;
-        let android_focused = cfg!(target_os = "android")
-            && (keyboard_capturer_early == Some(state.ids.chat_input)
-                || keyboard_capturer_early == Some(id));
-        let tab_h = if android_focused { 44.0 } else { CHAT_TAB_HEIGHT };
-        let input_row_h = if android_focused { 80.0 } else { 0.0 };
+        // Android12 fullscreen chat window (James: larger, maybe
+        // fullscreen, Veloren border, X in the border; keyboard
+        // ONLY when the text field is tapped). Window-open is
+        // decoupled from input focus: opening never focuses the
+        // field, so no keyboard; tapping the field captures it.
+        // With adjustResize the surface shrinks when the keyboard
+        // opens and this fullscreen layout recomputes, keeping
+        // the input row above the keyboard.
+        let android_focused = cfg!(target_os = "android") && self.android_window;
+        // Android window closed = transient toast feed: no grey
+        // box, messages appear then vanish (full 6s, fade to 9s);
+        // history persists in the window.
+        let android_feed = cfg!(target_os = "android") && !android_focused;
+        let tab_h = if android_focused { 56.0 } else { CHAT_TAB_HEIGHT };
+        let input_row_h = if android_focused { ANDROID_CHAT_INPUT_ROW_H } else { 0.0 };
         let (chat_size, chat_pos) = if android_focused {
-            let w = (ui.win_w * 0.66).min(1020.0);
-            let h = 260.0;
-            (
-                Vec2::new(w, h),
-                Vec2::new(
-                    (ui.win_w - w) / 2.0,
-                    // Below utility row + hint (~100u), tabs above
-                    // the message box, input row below it.
-                    (ui.win_h - 100.0 - tab_h - h - input_row_h).max(0.0),
-                ),
-            )
+            // Fullscreen inside a 16u safe margin: tabs row on
+            // top, history fills the middle, input row bottom.
+            // chat_pos is bottom-left margins of the history box.
+            let margin = ANDROID_CHAT_INPUT_MARGIN;
+            let w = (ui.win_w - margin * 2.0).max(200.0);
+            let h = (ui.win_h - margin * 2.0 - tab_h - input_row_h).max(80.0);
+            (Vec2::new(w, h), Vec2::new(margin, margin + input_row_h))
         } else if cfg!(target_os = "android") {
             // Unfocused feed: top-left under the utility row,
             // clear of joystick/Sneak/Glide and screen centre
             // (desktop default bottom-left sits under the left
             // thumb). Size from settings, position fixed.
             (
-                Vec2::new(chat_settings.chat_size_x, chat_settings.chat_size_y),
-                Vec2::new(10.0, (ui.win_h - chat_settings.chat_size_y - 140.0).max(0.0)),
+                Vec2::new(chat_settings.chat_size_x.min(640.0), 168.0),
+                Vec2::new(10.0, (ui.win_h - 168.0 - 150.0).max(0.0)),
             )
         } else {
             (
@@ -347,7 +388,7 @@ impl Widget for Chat<'_> {
         let chat_box_input_width = chat_size.x
             - CHAT_ICON_WIDTH
             - 12.0
-            - if android_focused { 140.0 + 80.0 + 16.0 } else { 0.0 };
+            - if android_focused { 80.0 + 16.0 } else { 0.0 };
 
         if self.clear_messages {
             state.update(|s| s.messages.clear());
@@ -362,7 +403,7 @@ impl Widget for Chat<'_> {
 
         let chat_in_screen_upper = chat_pos.y > ui.win_h / 2.0;
 
-        if !chat_settings.lock_chat && !android_focused {
+        if !chat_settings.lock_chat && !cfg!(target_os = "android") {
             let pos_delta: Vec2<f64> = ui
                 .widget_input(state.ids.draggable_area)
                 .drags()
@@ -554,9 +595,31 @@ impl Widget for Chat<'_> {
         let input_focused =
             keyboard_capturer == Some(state.ids.chat_input) || keyboard_capturer == Some(id);
 
-        // Only show if it has the keyboard captured.
-        // Chat input uses a rectangle as its background.
-        if input_focused {
+        // Fullscreen window backing (android26): plain
+        // charcoal rect + native diary_frame border image,
+        // both set BEFORE tabs/messages/input so content
+        // renders over them at full brightness. The
+        // android24/25 ImageFrame panel rendered over the
+        // content and dimmed it; removed entirely.
+        // diary_frame centre is fully transparent, so the
+        // border image puts no fill over the content area.
+        if android_focused {
+            Rectangle::fill_with(
+                [ui.win_w, ui.win_h],
+                Color::Rgba(0.16, 0.16, 0.17, 0.90),
+            )
+            .middle_of(ui.window)
+            .set(state.ids.chat_window_bg, ui);
+            Image::new(self.imgs.diary_frame)
+                .w_h(ui.win_w, ui.win_h)
+                .middle_of(ui.window)
+                .color(Some(super::UI_HIGHLIGHT_0))
+                .set(state.ids.chat_frame, ui);
+        }
+
+        // Input row: desktop only while focused; Android window
+        // always shows it (tap field = keyboard, James android12).
+        if input_focused || android_focused {
             // Shallow comparison of ChatMode.
             let discrim = std::mem::discriminant;
             if discrim(&state.input.mode) != discrim(&self.client.chat_mode) {
@@ -576,6 +639,13 @@ impl Widget for Chat<'_> {
             // `cursor_offset_to_index` below.
             let mut text_edit = TextEdit::new(&state.input.message)
                 .w(chat_box_input_width)
+                .and(|t| {
+                    if android_focused {
+                        t.h(ANDROID_CHAT_INPUT_ROW_H - 8.0)
+                    } else {
+                        t
+                    }
+                })
                 .restrict_to_height(false)
                 .color(color)
                 .line_spacing(2.0)
@@ -607,7 +677,9 @@ impl Widget for Chat<'_> {
                 )
                 .w(chat_size.x)
                 .and(|r| {
-                    if chat_in_screen_upper {
+                    if android_focused {
+                        r.bottom_left_with_margins_on(ui.window, 40.0, 40.0)
+                    } else if chat_in_screen_upper {
                         r.down_from(state.ids.message_box_bg, CHAT_MARGIN_THICKNESS / 2.0)
                     } else {
                         r.bottom_left_with_margins_on(ui.window, chat_pos.y, chat_pos.x)
@@ -649,6 +721,15 @@ impl Widget for Chat<'_> {
                 input.retain(|c| c != '\n');
                 state.update(|s| s.input.message = input);
             }
+            if android_focused && !input_focused && state.input.message.is_empty() {
+                Text::new("Tap to type")
+                    .right_from(state.ids.chat_input_icon, 8.0)
+                    .font_size(self.fonts.universal.scale(20))
+                    .font_id(self.fonts.universal.conrod_id)
+                    .color(TEXT_COLOR.alpha(0.6))
+                    .floating(true)
+                    .set(state.ids.chat_input_hint, ui);
+            }
         }
 
         // Message box
@@ -657,14 +738,17 @@ impl Widget for Chat<'_> {
                 0.0,
                 0.0,
                 0.0,
-                if android_focused {
-                    chat_settings.chat_opacity.max(0.85)
+                if android_feed {
+                    // No grey box in gameplay (James android11).
+                    0.0
+                } else if android_focused {
+                    0.0
                 } else {
                     chat_settings.chat_opacity
                 },
             )
             .and(|r| {
-                if input_focused && !chat_in_screen_upper {
+                if input_focused && !android_focused && !chat_in_screen_upper {
                     r.up_from(
                         state.ids.chat_input_border_up,
                         0.0 + CHAT_MARGIN_THICKNESS / 2.0,
@@ -693,7 +777,8 @@ impl Widget for Chat<'_> {
             .collect::<HashSet<_>>();
         let show_char_name = chat_settings.chat_character_name;
         let show_timestamp = chat_settings.show_chat_timestamp;
-        let messages = &state
+        let now = Local::now();
+        let mut messages = state
             .messages
             .iter()
             .filter(|(m, _)| {
@@ -719,10 +804,36 @@ impl Widget for Chat<'_> {
                 } else {
                     text
                 };
-                (is_moderator, chat_type, text)
+                let age = (now - *ts).num_milliseconds() as f32 / 1000.0;
+                let alpha = if android_feed {
+                    if age <= 6.0 {
+                        1.0
+                    } else if age >= 9.0 {
+                        0.0
+                    } else {
+                        1.0 - (age - 6.0) / 3.0
+                    }
+                } else {
+                    1.0
+                };
+                (is_moderator, chat_type, text, alpha)
             })
             .collect::<Vec<_>>();
+        if android_feed {
+            messages.retain(|m| m.3 > 0.0);
+            if messages.len() > 6 {
+                messages.drain(..messages.len() - 6);
+            }
+        }
+        let messages = &messages;
         let n_badges = messages.iter().filter(|t| t.0).count();
+        if state.ids.chat_line_bgs.len() < messages.len() {
+            state.update(|s| {
+                s.ids
+                    .chat_line_bgs
+                    .resize(messages.len(), &mut ui.widget_id_generator())
+            });
+        }
         if state.ids.chat_badges.len() < n_badges {
             state.update(|s| {
                 s.ids
@@ -763,7 +874,7 @@ impl Widget for Chat<'_> {
             }
             // This would be easier if conrod used the v-metrics from rusttype.
             if item.i < messages.len() {
-                let (is_moderator, chat_type, text) = &messages[item.i];
+                let (is_moderator, chat_type, text, alpha) = &messages[item.i];
                 let (color, icon) = render_chat_line(chat_type, self.imgs);
                 // For each ChatType needing localization get/set matching pre-formatted
                 // localized string. This string will be formatted with the data
@@ -779,7 +890,7 @@ impl Widget for Chat<'_> {
                     .font_id(self.fonts.universal.conrod_id)
                     .w(chat_size.x - CHAT_ICON_WIDTH - 1.0)
                     .wrap_by_word()
-                    .color(color)
+                    .color(color.alpha(*alpha))
                     .line_spacing(2.0);
 
                 // Add space between messages.
@@ -787,6 +898,14 @@ impl Widget for Chat<'_> {
                     Dimension::Absolute(y) => y + 2.0,
                     _ => 0.0,
                 };
+                if android_feed {
+                    // Small backing behind the text line only.
+                    Rectangle::fill([chat_size.x, y])
+                        .rgba(0.0, 0.0, 0.0, 0.38 * alpha)
+                        .top_left_with_margins_on(item.widget_id, 0.0, -CHAT_ICON_WIDTH)
+                        .parent(state.ids.message_box_bg)
+                        .set(state.ids.chat_line_bgs[item.i], ui);
+                }
                 item.set(text.h(y), ui);
 
                 // If the user is a moderator display a moderator icon with their alias.
@@ -818,6 +937,7 @@ impl Widget for Chat<'_> {
                 let icon_id = state.ids.chat_icons[item.i];
                 Image::new(icon)
                     .w_h(CHAT_ICON_WIDTH, CHAT_ICON_HEIGHT)
+                    .color(Some(color::rgba(1.0, 1.0, 1.0, *alpha)))
                     .top_left_with_margins_on(item.widget_id, 2.0, -CHAT_ICON_WIDTH)
                     .parent(state.ids.chat_icon_align)
                     .set(icon_id, ui);
@@ -844,7 +964,9 @@ impl Widget for Chat<'_> {
 
         // Android chat window: tabs always visible/tappable (no
         // hover on touch), finger height, no fade.
-        let tab_alpha = if android_focused {
+        let tab_alpha = if android_feed {
+            None
+        } else if android_focused {
             Some(1.0)
         } else {
             state
@@ -857,7 +979,7 @@ impl Widget for Chat<'_> {
             let shading = color::rgba(1.0, 0.82, 0.27, if android_focused { chat_settings.chat_opacity.max(0.85) } else { chat_settings.chat_opacity } * alpha);
 
             Rectangle::fill([chat_size.x, tab_h])
-                .rgba(0.0, 0.0, 0.0, if android_focused { chat_settings.chat_opacity.max(0.85) } else { chat_settings.chat_opacity } * alpha)
+                .rgba(0.0, 0.0, 0.0, if android_focused { 0.0 } else { chat_settings.chat_opacity * alpha })
                 .up_from(state.ids.message_box_bg, 0.0)
                 .set(state.ids.chat_tab_align, ui);
             if ui
@@ -873,12 +995,12 @@ impl Widget for Chat<'_> {
                 self.imgs.nothing
             })
             .top_left_with_margins_on(state.ids.chat_tab_align, 0.0, 0.0)
-            .w_h(if android_focused { 90.0 } else { CHAT_TAB_ALL_WIDTH }, tab_h)
+            .w_h(if android_focused { 130.0 } else { CHAT_TAB_ALL_WIDTH }, tab_h)
             .hover_image(self.imgs.selection_hover)
             .hover_image(self.imgs.selection_press)
             .image_color(shading)
             .label(&self.localized_strings.get_msg("hud-chat-all"))
-            .label_font_size(self.fonts.cyri.scale(if android_focused { 17 } else { 14 }))
+            .label_font_size(self.fonts.cyri.scale(if android_focused { 20 } else { 14 }))
             .label_font_id(self.fonts.cyri.conrod_id)
             .label_color(TEXT_COLOR.alpha(alpha))
             .set(state.ids.chat_tab_all, ui)
@@ -887,7 +1009,8 @@ impl Widget for Chat<'_> {
                 events.push(Event::ChangeChatTab(None));
             }
 
-            let chat_tab_width = (chat_size.x - if android_focused { 90.0 } else { CHAT_TAB_ALL_WIDTH })
+            let chat_tab_width = (chat_size.x
+                - if android_focused { 130.0 + 100.0 } else { CHAT_TAB_ALL_WIDTH })
                 / (MAX_CHAT_TABS as f64);
 
             if state.ids.chat_tabs.len() < chat_tabs.len() {
@@ -908,7 +1031,7 @@ impl Widget for Chat<'_> {
                 .press_image(self.imgs.selection_press)
                 .image_color(shading)
                 .label(chat_tab.label.as_str())
-                .label_font_size(self.fonts.cyri.scale(if android_focused { 17 } else { 14 }))
+                .label_font_size(self.fonts.cyri.scale(if android_focused { 20 } else { 14 }))
                 .label_font_id(self.fonts.cyri.conrod_id)
                 .label_color(TEXT_COLOR.alpha(alpha))
                 .right_from(
@@ -966,27 +1089,37 @@ impl Widget for Chat<'_> {
         // path below; Close unfocuses via Event::Close.
         let mut send_clicked = false;
         if android_focused {
+            // Close X in the fullscreen border's top-right
+            // corner, drawn last + floating so nothing (history
+            // list, tabs, draggable area) can cover or swallow
+            // its tap; routing sends every chat-window touch to
+            // synthetic mouse (run.rs). James android11: X
+            // wouldn't close — it sat in the tab row under the
+            // old centred window while unfocused taps still
+            // belonged to gameplay controls.
             if Button::image(self.imgs.close_btn)
-                .w_h(80.0, input_row_h)
+                .w_h(ANDROID_CHAT_CLOSE_SIZE, ANDROID_CHAT_CLOSE_SIZE)
                 .hover_image(self.imgs.close_btn_hover)
                 .press_image(self.imgs.close_btn_press)
-                .bottom_right_with_margins_on(state.ids.chat_input_bg, 0.0, 0.0)
-                .parent(id)
+                .top_right_with_margins_on(
+                    ui.window,
+                    ANDROID_CHAT_CLOSE_MARGIN,
+                    ANDROID_CHAT_CLOSE_MARGIN,
+                )
+                .floating(true)
                 .set(state.ids.chat_close, ui)
                 .was_clicked()
             {
+                tracing::info!(target: "touch_gesture", "chat X clicked");
                 events.push(Event::Close);
             }
-            if Button::image(self.imgs.button)
-                .w_h(140.0, input_row_h)
-                .hover_image(self.imgs.button_hover)
-                .press_image(self.imgs.button_press)
-                .left_from(state.ids.chat_close, 8.0)
-                .label("Send")
-                .label_font_size(self.fonts.cyri.scale(19))
-                .label_font_id(self.fonts.cyri.conrod_id)
-                .label_color(TEXT_COLOR)
-                .parent(id)
+            // Send: icon-only speech bubble (no text on buttons).
+            if Button::image(self.imgs.chat_say)
+                .w_h(80.0, input_row_h)
+                .hover_image(self.imgs.chat_say)
+                .press_image(self.imgs.chat_say)
+                .bottom_right_with_margins_on(state.ids.chat_input_bg, 0.0, 0.0)
+                .floating(true)
                 .set(state.ids.chat_send, ui)
                 .was_clicked()
             {
@@ -996,7 +1129,8 @@ impl Widget for Chat<'_> {
 
         // Chat Arrow
         // Check if already at bottom.
-        if !Self::scrolled_to_bottom(state, ui)
+        if !android_feed
+            && !Self::scrolled_to_bottom(state, ui)
             && Button::image(self.imgs.chat_arrow)
                 .w_h(
                     if android_focused { 56.0 } else { 20.0 },
@@ -1088,15 +1222,17 @@ impl Widget for Chat<'_> {
             }
         }
 
-        Rectangle::fill_with([chat_size.x, chat_size.y], color::TRANSPARENT)
-            .and(|r| {
-                if input_focused {
-                    r.up_from(state.ids.chat_input_border_up, CHAT_MARGIN_THICKNESS / 2.0)
-                } else {
-                    r.bottom_left_with_margins_on(ui.window, chat_pos.y, chat_pos.x)
-                }
-            })
-            .set(state.ids.draggable_area, ui);
+        if !cfg!(target_os = "android") {
+            Rectangle::fill_with([chat_size.x, chat_size.y], color::TRANSPARENT)
+                .and(|r| {
+                    if input_focused {
+                        r.up_from(state.ids.chat_input_border_up, CHAT_MARGIN_THICKNESS / 2.0)
+                    } else {
+                        r.bottom_left_with_margins_on(ui.window, chat_pos.y, chat_pos.x)
+                    }
+                })
+                .set(state.ids.draggable_area, ui);
+        }
         events
     }
 }

@@ -63,6 +63,87 @@ pub struct InterfaceSettings {
     pub toggle_compact_item_slots: bool,
     pub toggle_hotkey_hints: bool,
     pub pause_menu_overlay_opacity: f32,
+    // Android responsive UI (android28). Serde-defaulted so old
+    // settings files load unchanged; normalized on load.
+    /// Multiplier on the responsive UI scale (0.8..=1.25).
+    pub android_ui_scale: f32,
+    /// Multiplier on HUD element scale (0.8..=1.25).
+    pub android_hud_scale: f32,
+    /// Multiplier on text size (0.85..=1.3).
+    pub android_text_scale: f32,
+    /// Multiplier on touch-control size (0.8..=1.4).
+    pub android_touch_scale: f32,
+    /// Touch-control opacity (0.3..=1.0). Default solid (James).
+    pub android_touch_opacity: f32,
+    /// Mirror touch controls (joystick side <-> Sword side).
+    pub android_left_handed: bool,
+    /// Touch-control inset offset, dp (0..=48).
+    pub android_touch_offset_dp: f32,
+}
+
+impl InterfaceSettings {
+    /// Migration/normalization for existing installations: clamp
+    /// new and legacy values into range, replace non-finite ones
+    /// with defaults, preserve every other preference.
+    /// UI scale with the Android multiplier applied. A larger
+    /// multiplier shrinks the reference window, enlarging every
+    /// element; desktop returns the stored mode unchanged.
+    pub fn effective_ui_scale(&self) -> ScaleMode {
+        #[cfg(target_os = "android")]
+        {
+            let m = f64::from(self.android_ui_scale.clamp(0.8, 1.25));
+            match self.ui_scale {
+                ScaleMode::RelativeToWindow(dims) => {
+                    ScaleMode::RelativeToWindow([dims.x / m, dims.y / m].into())
+                },
+                ScaleMode::Absolute(scale) => ScaleMode::Absolute(scale * m),
+                ScaleMode::DpiFactor => ScaleMode::DpiFactor,
+            }
+        }
+        #[cfg(not(target_os = "android"))]
+        {
+            self.ui_scale
+        }
+    }
+
+    pub fn normalize(&mut self) {
+        fn clamp(v: &mut f32, lo: f32, hi: f32, default: f32) {
+            if !v.is_finite() {
+                *v = default;
+            }
+            *v = v.clamp(lo, hi);
+        }
+        clamp(&mut self.android_ui_scale, 0.8, 1.25, 1.0);
+        clamp(&mut self.android_hud_scale, 0.8, 1.25, 1.0);
+        clamp(&mut self.android_text_scale, 0.85, 1.3, 1.0);
+        clamp(&mut self.android_touch_scale, 0.8, 1.4, 1.0);
+        clamp(&mut self.android_touch_opacity, 0.3, 1.0, 1.0);
+        clamp(&mut self.android_touch_offset_dp, 0.0, 48.0, 0.0);
+        if !self.minimap_scale.is_finite() {
+            self.minimap_scale = 1.0;
+        }
+        self.minimap_scale = self.minimap_scale.clamp(0.5, 3.0);
+        if !self.map_zoom.is_finite() {
+            self.map_zoom = 10.0;
+        }
+        self.map_zoom = self.map_zoom.clamp(1.0, 40.0);
+        if !self.minimap_zoom.is_finite() {
+            self.minimap_zoom = 160.0;
+        }
+        self.minimap_zoom = self.minimap_zoom.clamp(20.0, 640.0);
+        // Legacy Android installs saved the old fixed relative
+        // scale; it is now the responsive reference, so keep it.
+        // Absolute scales outside the slider range are normalized.
+        if let ScaleMode::Absolute(scale) = self.ui_scale {
+            if !scale.is_finite() {
+                self.ui_scale =
+                    ScaleMode::RelativeToWindow([1280.0, 720.0].into());
+            } else {
+                self.ui_scale = ScaleMode::Absolute(scale.clamp(0.5, 2.0));
+            }
+        }
+    }
+
 }
 
 impl Default for InterfaceSettings {
@@ -134,6 +215,13 @@ impl Default for InterfaceSettings {
             toggle_hotkey_hints: true,
             #[cfg(target_os = "android")]
             toggle_hotkey_hints: false,
+            android_ui_scale: 1.0,
+            android_hud_scale: 1.0,
+            android_text_scale: 1.0,
+            android_touch_scale: 1.0,
+            android_touch_opacity: 1.0,
+            android_left_handed: false,
+            android_touch_offset_dp: 0.0,
         }
     }
 }

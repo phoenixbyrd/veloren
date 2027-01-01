@@ -173,12 +173,22 @@ fn ensure_assets(app: &AndroidApp, internal: &Path, log_path: &Path) -> io::Resu
     // ~399 MB re-extract on every app update that ships the same
     // assets, so compare the length part only; this also accepts
     // markers written by android1.
-    let expected_marker = format!("{}:{}", env!("CARGO_PKG_VERSION"), asset.length());
+    // Bump when bundled assets change without a length change
+    // being guaranteed (android12: new skill_jump icon). Markers
+    // from older builds lack the revision and re-extract once.
+    const ASSETS_REVISION: &str = "android12-assets1";
+    let expected_marker = format!(
+        "{}:{}:{}",
+        env!("CARGO_PKG_VERSION"),
+        asset.length(),
+        ASSETS_REVISION
+    );
     let marker_matches = fs::read_to_string(&marker).is_ok_and(|m| {
-        m.trim()
-            .rsplit(':')
-            .next()
-            .is_some_and(|len| len == asset.length().to_string())
+        let m = m.trim();
+        m.rsplit(':').next().is_some_and(|rev| rev == ASSETS_REVISION)
+            && m.split(':')
+                .nth(1)
+                .is_some_and(|len| len == asset.length().to_string())
     });
 
     if marker_matches && assets_dir.join("common").join("canary.canary").exists() {

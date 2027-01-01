@@ -25,6 +25,7 @@ widget_ids! {
         window_scrollbar,
         reset_controls_button,
         keybind_helper,
+        gesture_help,
         gamepad_mode_button,
         gamepad_option_dropdown,
         controls_alignment_rectangle,
@@ -134,6 +135,18 @@ impl Widget for Controls<'_> {
             .thickness(if cfg!(target_os = "android") { 14.0 } else { 5.0 })
             .rgba(0.33, 0.33, 0.33, 1.0)
             .set(state.ids.window_scrollbar, ui);
+
+        #[cfg(target_os = "android")]
+        Text::new(
+            "Touch gestures: left stick = move (full push = run, double-tap stick = crawl), Sneak/Glide buttons bottom-left (glide is button-only), drag right = look, tap = jump; tap the object/person itself to talk/sit/rest/open/collect (tap elsewhere near a prompt still jumps; riding/sitting tap anywhere stands/unmounts; screen tap never swings), double-tap = roll, long hold screen = block only with sword drawn (sheathed does nothing, never draws; drag = look), pinch = zoom, tap chat feed = chat window, swipe hotbar = cycle slots, long-press slot = use, swipe from left edge = action bar. Sword button (only bottom-right button): tap swings every press (sheathed tap draws and swings), long hold on the button sheathes (sheathed long hold does nothing). Buttons are icon-only. Top-left book = action bar (X closes it); bar icons left to right: book = Menu, speech bubble = Chat, map = Map, bag = Bag, anvil = Craft, diary book = Diary, people = Social, gear = Settings, coins = Trade, lantern = Lantern. Bottom-left: eye = Sneak, glider = Glide. Bottom-right: crossed swords = Sword. Campfire = Respawn. Chat opens fullscreen; keyboard only when you tap the text field; X or Back closes.",
+        )
+        .top_left_with_margins_on(state.ids.window, 8.0, 8.0)
+        .w(args.rect.w() - 16.0)
+        .font_id(self.fonts.cyri.conrod_id)
+        .font_size(self.fonts.cyri.scale(15))
+        .color(TEXT_COLOR)
+        .parent(state.ids.window)
+        .set(state.ids.gesture_help, ui);
 
         // These temporary variables exist so state is only borrowed by resize_ids.
         let binding_mode = state.binding_mode;

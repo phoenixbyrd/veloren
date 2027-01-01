@@ -180,6 +180,13 @@ impl Prompt {
             .into()
     }
 
+    /// Android23 (James): keyboard only when an input area is
+    /// tapped — never auto-focus on screen/window open.
+    pub(super) fn unfocus_all(&mut self) {
+        self.username = text_input::State::new();
+        self.password = text_input::State::new();
+    }
+
     pub(super) fn focus_username(&mut self) {
         self.password = text_input::State::new();
         self.username = text_input::State::focused();

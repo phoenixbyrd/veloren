@@ -129,6 +129,21 @@ widget_ids! {
         minimap_scale_value_text,
         minimap_colored_player_marker_text,
         minimap_colored_player_marker_button,
+        android_ui_title,
+        android_ui_scale_text,
+        android_ui_scale_slider,
+        android_hud_scale_text,
+        android_hud_scale_slider,
+        android_text_scale_text,
+        android_text_scale_slider,
+        android_touch_scale_text,
+        android_touch_scale_slider,
+        android_touch_opacity_text,
+        android_touch_opacity_slider,
+        android_touch_offset_text,
+        android_touch_offset_slider,
+        android_left_handed_button,
+        android_left_handed_label,
     }
 }
 
@@ -1618,6 +1633,82 @@ impl Widget for Interface<'_> {
         .font_id(self.fonts.cyri.conrod_id)
         .color(TEXT_COLOR)
         .set(state.ids.minimap_colored_player_marker_text, ui);
+
+
+        // Android responsive UI (android28): persisted scale,
+        // opacity, left-handed and offset controls. 40-unit
+        // sliders and 36-unit toggles keep touch targets >=44dp
+        // at the responsive scale.
+        if cfg!(target_os = "android") {
+            let iface = &self.global_state.settings.interface;
+            Text::new("Android UI")
+                .down_from(state.ids.minimap_colored_player_marker_button, 24.0)
+                .font_size(self.fonts.cyri.scale(18))
+                .font_id(self.fonts.cyri.conrod_id)
+                .color(TEXT_COLOR)
+                .set(state.ids.android_ui_title, ui);
+            macro_rules! android_slider {
+                ($label:expr, $value:expr, $lo:expr, $hi:expr, $text_id:ident, $slider_id:ident, $anchor:expr, $event:ident) => {
+                    Text::new(&format!("{}: {:.2}", $label, $value))
+                        .down_from($anchor, 10.0)
+                        .font_size(self.fonts.cyri.scale(17))
+                        .font_id(self.fonts.cyri.conrod_id)
+                        .color(TEXT_COLOR)
+                        .set(state.ids.$text_id, ui);
+                    if let Some(v) = ImageSlider::continuous(
+                        $value, $lo, $hi,
+                        self.imgs.slider_indicator, self.imgs.slider,
+                    )
+                    .w_h(208.0, 40.0)
+                    .down_from(state.ids.$text_id, 4.0)
+                    .track_breadth(12.0)
+                    .slider_length(10.0)
+                    .pad_track((5.0, 5.0))
+                    .set(state.ids.$slider_id, ui)
+                    {
+                        events.push($event(v));
+                    }
+                };
+            }
+            android_slider!("UI scale", iface.android_ui_scale, 0.8, 1.25,
+                android_ui_scale_text, android_ui_scale_slider,
+                state.ids.android_ui_title, AndroidUiScale);
+            android_slider!("HUD scale", iface.android_hud_scale, 0.8, 1.25,
+                android_hud_scale_text, android_hud_scale_slider,
+                state.ids.android_ui_scale_slider, AndroidHudScale);
+            android_slider!("Text size", iface.android_text_scale, 0.85, 1.3,
+                android_text_scale_text, android_text_scale_slider,
+                state.ids.android_hud_scale_slider, AndroidTextScale);
+            android_slider!("Touch control size", iface.android_touch_scale, 0.8, 1.4,
+                android_touch_scale_text, android_touch_scale_slider,
+                state.ids.android_text_scale_slider, AndroidTouchScale);
+            android_slider!("Touch control opacity", iface.android_touch_opacity, 0.3, 1.0,
+                android_touch_opacity_text, android_touch_opacity_slider,
+                state.ids.android_touch_scale_slider, AndroidTouchOpacity);
+            android_slider!("Touch control offset (dp)", iface.android_touch_offset_dp, 0.0, 48.0,
+                android_touch_offset_text, android_touch_offset_slider,
+                state.ids.android_touch_opacity_slider, AndroidTouchOffset);
+            let left_handed = ToggleButton::new(
+                iface.android_left_handed,
+                self.imgs.checkbox,
+                self.imgs.checkbox_checked,
+            )
+            .w_h(36.0, 36.0)
+            .down_from(state.ids.android_touch_offset_slider, 12.0)
+            .hover_images(self.imgs.checkbox_mo, self.imgs.checkbox_checked_mo)
+            .press_images(self.imgs.checkbox_press, self.imgs.checkbox_checked)
+            .set(state.ids.android_left_handed_button, ui);
+            if iface.android_left_handed != left_handed {
+                events.push(AndroidLeftHanded(left_handed));
+            }
+            Text::new("Left-handed layout")
+                .right_from(state.ids.android_left_handed_button, 10.0)
+                .font_size(self.fonts.cyri.scale(17))
+                .font_id(self.fonts.cyri.conrod_id)
+                .graphics_for(state.ids.android_left_handed_button)
+                .color(TEXT_COLOR)
+                .set(state.ids.android_left_handed_label, ui);
+        }
 
         // Reset the interface settings to the default settings
         if Button::image(self.imgs.button)

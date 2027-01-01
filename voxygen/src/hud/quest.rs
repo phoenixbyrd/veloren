@@ -140,8 +140,13 @@ impl<'a> Quest<'a> {
         const MARGIN: f64 = 16.0;
         Text::new(&display_text)
             .top_left_with_margins_on(state.ids.text_align, MARGIN, MARGIN)
-            .w(429.0 - MARGIN * 2.0)
-            .h(200.0 - MARGIN * 2.0)
+            .w(if cfg!(target_os = "android") {
+                (ui.win_w - 16.0) * 0.58 - MARGIN * 2.0
+            } else {
+                429.0 - MARGIN * 2.0
+            })
+            .h(if cfg!(target_os = "android") { 368.0 } else { 200.0 - MARGIN * 2.0 })
+            .wrap_by_word()
             .font_id(self.fonts.cyri.conrod_id)
             .font_size(self.fonts.cyri.scale(16))
             .color(TEXT_COLOR)
@@ -178,31 +183,39 @@ impl Widget for Quest<'_> {
         // Window BG
         // TODO: It would be nice to use `RoundedRectangle` here, but unfortunately it
         // seems to not propagate scroll events properly!
+        // Android23 window rule: alone = large like chat,
+        // full width, text/topics split inside, no overflow.
+        let android = cfg!(target_os = "android");
+        let (qw, qh) = if android {
+            ((ui.win_w - 16.0).max(1.0), 400.0_f64.min((ui.win_h - 16.0).max(1.0)))
+        } else {
+            (749.0, 234.0)
+        };
         Rectangle::fill_with([tweak!(130.0), tweak!(100.0)], color::TRANSPARENT)
-            .mid_bottom_with_margin_on(ui.window, 80.0)
-            .w_h(749.0, 234.0)
+            .mid_bottom_with_margin_on(ui.window, if android { 8.0 } else { 80.0 })
+            .w_h(qw, qh)
             .set(state.ids.bg, ui);
         // Window frame
         Rectangle::fill_with([tweak!(130.0), tweak!(100.0)], color::TRANSPARENT)
             .middle_of(state.ids.bg)
-            .w_h(749.0, tweak!(234.0))
+            .w_h(qw, qh)
             .set(state.ids.frame, ui);
 
         const BACKGROUND: Color = Color::Rgba(0.0, 0.0, 0.0, 0.85);
 
         // Content Alignment
         // Text Left
-        Rectangle::fill_with([tweak!(429.0), tweak!(200.0)], BACKGROUND)
+        Rectangle::fill_with([if android { qw * 0.58 } else { 429.0 }, if android { qh - 16.0 } else { 200.0 }], BACKGROUND)
             .top_left_with_margins_on(state.ids.frame, tweak!(0.0), tweak!(0.0))
             .scroll_kids_vertically()
             .set(state.ids.text_align, ui);
         // Topics Right
-        Rectangle::fill_with([tweak!(315.0), tweak!(200.0)], BACKGROUND)
+        Rectangle::fill_with([if android { qw * 0.40 } else { 315.0 }, if android { qh - 16.0 } else { 200.0 }], BACKGROUND)
             .top_right_with_margins_on(state.ids.frame, tweak!(0.0), tweak!(2.0))
             .scroll_kids_vertically()
             .set(state.ids.topics_align, ui);
         Scrollbar::y_axis(state.ids.topics_align)
-            .h(tweak!(169.0))
+            .h(if android { qh - 60.0 } else { 169.0 })
             .top_right_with_margins(29.0, tweak!(4.0))
             .thickness(tweak!(23.0))
             .auto_hide(true)
@@ -320,7 +333,7 @@ impl Widget for Quest<'_> {
                     })
                     .press_color(Color::Rgba(1.0, 1.0, 1.0, 0.1))
                     .parent(state.ids.topics_align)
-                    .w_h(286.0, if cfg!(target_os = "android") { 52.0 } else { 30.0 });
+                    .w_h(if android { qw * 0.40 - 24.0 } else { 286.0 }, if cfg!(target_os = "android") { 52.0 } else { 30.0 });
                 let frame = if i == 0 {
                     frame.top_left_with_margins_on(state.ids.topics_align, tweak!(0.0), tweak!(0.0))
                 } else {

@@ -108,7 +108,8 @@ impl Settings {
     pub fn load(config_dir: &Path) -> Self {
         let path = Self::get_path(config_dir);
 
-        let settings = common::util::ron_from_path_recoverable::<Self>(&path);
+        let mut settings = common::util::ron_from_path_recoverable::<Self>(&path);
+        settings.interface.normalize();
         // Save settings to add new fields or create the file if it is not already there
         settings.save_to_file_warn(config_dir);
         settings

@@ -159,13 +159,21 @@ const MAX_TRADE_SLOTS: usize = 16;
 
 impl<'a> Trade<'a> {
     fn background(&mut self, state: &mut ConrodState<'_, State>, ui: &mut UiCell<'_>) {
+        // Android22 (James's desktop reference): merchant left,
+        // trade centre, player right — three panels fill the
+        // screen. Centre is a third wide, full height.
+        let (tw, th) = if cfg!(target_os = "android") {
+            (((ui.win_w - 32.0) / 3.0).clamp(1.0, (ui.win_w - 16.0).max(1.0)), (ui.win_h - 16.0).max(1.0))
+        } else {
+            (424.0, 482.0)
+        };
         Image::new(self.imgs.inv_middle_bg_bag)
-            .w_h(424.0, 482.0)
+            .w_h(tw, th)
             .color(Some(UI_MAIN))
-            .mid_bottom_with_margin_on(ui.window, if cfg!(target_os = "android") { 120.0 } else { 295.0 })
+            .mid_bottom_with_margin_on(ui.window, if cfg!(target_os = "android") { 8.0 } else { 295.0 })
             .set(state.ids.bg, ui);
         Image::new(self.imgs.inv_middle_frame)
-            .w_h(424.0, 482.0)
+            .w_h(tw, th)
             .middle_of(state.ids.bg)
             .color(Some(UI_HIGHLIGHT_0))
             .set(state.ids.bg_frame, ui);
@@ -246,9 +254,9 @@ impl<'a> Trade<'a> {
         };
 
         // Alignment for Grid
-        let mut alignment = Rectangle::fill_with([200.0, 180.0], color::TRANSPARENT);
+        let mut alignment = Rectangle::fill_with(if cfg!(target_os = "android") { [220.0, 300.0] } else { [200.0, 180.0] }, color::TRANSPARENT);
         if !ours {
-            alignment = alignment.top_left_with_margins_on(state.ids.bg, 180.0, 32.5);
+            alignment = alignment.top_left_with_margins_on(state.ids.bg, if cfg!(target_os = "android") { 150.0 } else { 180.0 }, if cfg!(target_os = "android") { 16.0 } else { 32.5 });
         } else {
             alignment = alignment.right_from(state.ids.inv_alignment[1 - who], 0.0);
         }
@@ -478,7 +486,7 @@ impl<'a> Trade<'a> {
                 )
             };
             let details_btn = Button::image(btn)
-                .w_h(32.0, 17.0)
+                .w_h(if cfg!(target_os = "android") { 64.0 } else { 32.0 }, if cfg!(target_os = "android") { 36.0 } else { 17.0 })
                 .hover_image(hover)
                 .press_image(press);
             if details_btn
@@ -534,11 +542,11 @@ impl<'a> Trade<'a> {
             });
             // Slot
             let slot_widget = slot_maker
-                .fabricate(slot, [40.0; 2], false, false)
+                .fabricate(slot, [if cfg!(target_os = "android") { 52.0 } else { 40.0 }; 2], false, false)
                 .top_left_with_margins_on(
                     state.ids.inv_alignment[who],
-                    0.0 + y as f64 * (40.0),
-                    0.0 + x as f64 * (40.0),
+                    y as f64 * if cfg!(target_os = "android") { 54.0 } else { 40.0 },
+                    x as f64 * if cfg!(target_os = "android") { 54.0 } else { 40.0 },
                 );
             let slot_id = state.ids.inv_slots[i + who * MAX_TRADE_SLOTS];
             if let Some(Some(item)) = slot.invslot.and_then(|slotid| inventory.slot(slotid)) {
@@ -676,10 +684,10 @@ impl<'a> Trade<'a> {
             )
         };
         if Button::image(self.imgs.button)
-            .w_h(31.0 * 5.0, 12.0 * 2.0)
+            .w_h(if cfg!(target_os = "android") { 200.0 } else { 31.0 * 5.0 }, if cfg!(target_os = "android") { 56.0 } else { 12.0 * 2.0 })
             .hover_image(self.imgs.button_hover)
             .press_image(self.imgs.button_press)
-            .bottom_left_with_margins_on(state.ids.bg, 90.0, 47.0)
+            .bottom_left_with_margins_on(state.ids.bg, if cfg!(target_os = "android") { 24.0 } else { 90.0 }, if cfg!(target_os = "android") { 32.0 } else { 47.0 })
             .label(&self.localized_strings.get_msg("hud-trade-decline"))
             .label_font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
             .label_color(TEXT_COLOR)
@@ -691,7 +699,7 @@ impl<'a> Trade<'a> {
             event = Some(TradeEvent::TradeAction(TradeAction::Decline));
         }
         if Button::image(self.imgs.button)
-            .w_h(31.0 * 5.0, 12.0 * 2.0)
+            .w_h(if cfg!(target_os = "android") { 200.0 } else { 31.0 * 5.0 }, if cfg!(target_os = "android") { 56.0 } else { 12.0 * 2.0 })
             .hover_image(hover_img)
             .press_image(press_img)
             .image_color(accept_button_luminance)
@@ -738,7 +746,7 @@ impl<'a> Trade<'a> {
             _ => None,
         });
         Rectangle::fill([132.0, 20.0])
-            .bottom_right_with_margins_on(state.ids.bg_frame, 16.0, 32.0)
+            .bottom_right_with_margins_on(state.ids.bg_frame, if cfg!(target_os = "android") { 96.0 } else { 16.0 }, 32.0)
             .hsla(
                 0.0,
                 0.0,
@@ -801,7 +809,7 @@ impl<'a> Trade<'a> {
             let text_color = key.err.as_ref().and(Some(color::RED)).unwrap_or(TEXT_COLOR);
             if let Some(new_input) = TextEdit::new(&key.input)
                 .mid_left_with_margin_on(state.ids.amount_bg, 22.0)
-                .w_h(138.0, 20.0)
+                .w_h(138.0, if cfg!(target_os = "android") { 40.0 } else { 20.0 })
                 .font_id(self.fonts.cyri.conrod_id)
                 .font_size(self.fonts.cyri.scale(if cfg!(target_os = "android") { 17 } else { 14 }))
                 .color(text_color)
@@ -851,7 +859,7 @@ impl<'a> Trade<'a> {
         ui: &mut UiCell<'_>,
     ) -> Option<TradeEvent> {
         if Button::image(self.imgs.close_btn)
-            .w_h(if cfg!(target_os = "android") { 44.0 } else { 24.0 }, if cfg!(target_os = "android") { 44.0 } else { 25.0 })
+            .w_h(if cfg!(target_os = "android") { 56.0 } else { 24.0 }, if cfg!(target_os = "android") { 56.0 } else { 25.0 })
             .hover_image(self.imgs.close_btn_hover)
             .press_image(self.imgs.close_btn_press)
             .top_right_with_margins_on(state.ids.bg, 0.0, 0.0)

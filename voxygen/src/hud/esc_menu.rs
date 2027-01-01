@@ -70,21 +70,23 @@ impl Widget for EscMenu<'_> {
         common_base::prof_span!("EscMenu::update");
         let widget::UpdateArgs { state, ui, .. } = args;
 
+        // Android23 window rule: alone = large like chat.
+        let android = cfg!(target_os = "android");
         Image::new(self.imgs.esc_frame)
-            .w_h(240.0, 380.0)
+            .w_h(if android { 560.0_f64.min((ui.win_w - 16.0).max(1.0)) } else { 240.0 }, if android { 640.0_f64.min((ui.win_h - 16.0).max(1.0)) } else { 380.0 })
             .color(Some(Color::Rgba(1.0, 1.0, 1.0, 0.9)))
             .middle_of(ui.window)
             .set(state.ids.esc_bg, ui);
 
         Image::new(self.imgs.banner_top)
-            .w_h(250.0, 34.0)
+            .w_h(if android { 580.0_f64.min((ui.win_w - 16.0).max(1.0)) } else { 250.0 }, if android { 56.0 } else { 34.0 })
             .mid_top_with_margin_on(state.ids.esc_bg, -34.0)
             .set(state.ids.banner_top, ui);
 
         // Resume
         if Button::image(self.imgs.button)
-            .mid_bottom_with_margin_on(state.ids.banner_top, -60.0)
-            .w_h(210.0, 50.0)
+            .mid_bottom_with_margin_on(state.ids.banner_top, if android { -100.0 } else { -60.0 })
+            .w_h(if android { 480.0_f64.min((ui.win_w - 32.0).max(1.0)) } else { 210.0 }, if android { 72.0 } else { 50.0 })
             .hover_image(self.imgs.button_hover)
             .press_image(self.imgs.button_press)
             .label(&self.localized_strings.get_msg("common-resume"))
@@ -100,8 +102,8 @@ impl Widget for EscMenu<'_> {
 
         // Settings
         if Button::image(self.imgs.button)
-            .mid_bottom_with_margin_on(state.ids.menu_button_1, -65.0)
-            .w_h(210.0, 50.0)
+            .mid_bottom_with_margin_on(state.ids.menu_button_1, if android { -92.0 } else { -65.0 })
+            .w_h(if android { 480.0_f64.min((ui.win_w - 32.0).max(1.0)) } else { 210.0 }, if android { 72.0 } else { 50.0 })
             .hover_image(self.imgs.button_hover)
             .press_image(self.imgs.button_press)
             .label(&self.localized_strings.get_msg("common-settings"))
@@ -116,8 +118,8 @@ impl Widget for EscMenu<'_> {
         };
         // Controls
         if Button::image(self.imgs.button)
-            .mid_bottom_with_margin_on(state.ids.menu_button_2, -55.0)
-            .w_h(210.0, 50.0)
+            .mid_bottom_with_margin_on(state.ids.menu_button_2, if android { -92.0 } else { -55.0 })
+            .w_h(if android { 480.0_f64.min((ui.win_w - 32.0).max(1.0)) } else { 210.0 }, if android { 72.0 } else { 50.0 })
             .hover_image(self.imgs.button_hover)
             .press_image(self.imgs.button_press)
             .label(&self.localized_strings.get_msg("common-controls"))
@@ -132,8 +134,8 @@ impl Widget for EscMenu<'_> {
         };
         // Characters
         if Button::image(self.imgs.button)
-            .mid_bottom_with_margin_on(state.ids.menu_button_3, -55.0)
-            .w_h(210.0, 50.0)
+            .mid_bottom_with_margin_on(state.ids.menu_button_3, if android { -92.0 } else { -55.0 })
+            .w_h(if android { 480.0_f64.min((ui.win_w - 32.0).max(1.0)) } else { 210.0 }, if android { 72.0 } else { 50.0 })
             .hover_image(self.imgs.button_hover)
             .press_image(self.imgs.button_press)
             .label(&self.localized_strings.get_msg("common-characters"))
@@ -148,8 +150,8 @@ impl Widget for EscMenu<'_> {
         };
         // Logout
         if Button::image(self.imgs.button)
-            .mid_bottom_with_margin_on(state.ids.menu_button_4, -65.0)
-            .w_h(210.0, 50.0)
+            .mid_bottom_with_margin_on(state.ids.menu_button_4, if android { -92.0 } else { -65.0 })
+            .w_h(if android { 480.0_f64.min((ui.win_w - 32.0).max(1.0)) } else { 210.0 }, if android { 72.0 } else { 50.0 })
             .hover_image(self.imgs.button_hover)
             .press_image(self.imgs.button_press)
             .label(&self.localized_strings.get_msg("esc_menu-logout"))
@@ -164,8 +166,8 @@ impl Widget for EscMenu<'_> {
         };
         // Quit
         if Button::image(self.imgs.button)
-            .mid_bottom_with_margin_on(state.ids.menu_button_5, -55.0)
-            .w_h(210.0, 50.0)
+            .mid_bottom_with_margin_on(state.ids.menu_button_5, if android { -92.0 } else { -55.0 })
+            .w_h(if android { 480.0_f64.min((ui.win_w - 32.0).max(1.0)) } else { 210.0 }, if android { 72.0 } else { 50.0 })
             .hover_image(self.imgs.button_hover)
             .press_image(self.imgs.button_press)
             .label(&self.localized_strings.get_msg("esc_menu-quit_game"))

@@ -90,6 +90,26 @@ impl Clock {
         }
     }
 
+    /// Android23 (James): after losing focus / being suspended,
+    /// everything ran insanely sped up on return. Root cause:
+    /// the huge tick_time across the pause inflated average_dt
+    /// and real_time, so game_dt sat at MAX_GAME_DT (0.2s per
+    /// frame) for a long catch-up burst. Reset all pacing state
+    /// so the next tick is a normal target_dt frame.
+    pub fn reset_after_pause(&mut self) {
+        let now = Instant::now();
+        self.last_tick = now;
+        self.last_work = now;
+        self.average_dt = self.target_dt.as_secs_f64();
+        self.average_busy = self.target_dt.as_secs_f64();
+        self.average_variance = 0.0;
+        self.last_real_dt = self.target_dt.as_secs_f64();
+        self.last_game_dt = self.target_dt.as_secs_f64();
+        // Align game time to real time: no catch-up gap to nudge.
+        self.game_time = self.real_time;
+        tracing::info!("clock reset after pause: dt clamped to target");
+    }
+
     pub fn real_dt(&self) -> Duration { Duration::from_secs_f64(self.last_real_dt) }
 
     pub fn game_dt(&self) -> Duration { Duration::from_secs_f64(self.last_game_dt) }
@@ -134,10 +154,29 @@ impl Clock {
 
         // Calculate average metrics
 
-        let busy_time = self.last_work.elapsed();
+        let busy_time = self
+            .last_work
+            .elapsed()
+            .min(Duration::from_millis(500));
         self.average_busy = Lerp::lerp(self.average_busy, busy_time.as_secs_f64(), SMOOTH_WEIGHT);
 
-        let tick_time = (this_tick - self.last_tick).as_secs_f64();
+        let raw_tick_time = (this_tick - self.last_tick).as_secs_f64();
+        // Android23: a >0.5s gap is a pause (focus loss/suspend),
+        // not a frame. Clamp it so no catch-up burst follows,
+        // even if no resume/focus event reached us.
+        let tick_time = if raw_tick_time > 0.5 {
+            tracing::info!(
+                gap_s = raw_tick_time,
+                "clock dt clamp: pause gap discarded, normal speed resumed"
+            );
+            self.average_dt = self.target_dt.as_secs_f64();
+            self.average_busy = self.target_dt.as_secs_f64();
+            self.average_variance = 0.0;
+            self.game_time = self.real_time;
+            self.target_dt.as_secs_f64()
+        } else {
+            raw_tick_time
+        };
         self.average_dt = Lerp::lerp(self.average_dt, tick_time, SMOOTH_WEIGHT);
 
         let variance = (tick_time - self.average_dt).abs();

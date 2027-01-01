@@ -766,13 +766,13 @@ impl Controls {
                         0,
                         BANNER_ALPHA,
                     )))
-                    .width(Length::Units(322))
+                    .width(Length::Units(if cfg!(target_os = "android") { 460 } else { 322 }))
                     .height(Length::Fill)
                     .center_x()
                     .into(),
                     Image::new(imgs.frame_bottom)
                         .height(Length::Units(40))
-                        .width(Length::Units(322))
+                        .width(Length::Units(if cfg!(target_os = "android") { 460 } else { 322 }))
                         .color(Rgba::from_translucent(0, BANNER_ALPHA))
                         .into(),
                 ])
@@ -798,7 +798,7 @@ impl Controls {
                 }
                 let left_column = Column::with_children(left_column_children)
                     .spacing(10)
-                    .width(Length::Units(322)) // TODO: see if we can get iced to work with settings below
+                    .width(Length::Units(if cfg!(target_os = "android") { 460 } else { 322 })) // TODO: see if we can get iced to work with settings below
                     // .max_width(360)
                     // .width(Length::Fill)
                     .height(Length::Fill);
@@ -2093,7 +2093,7 @@ impl CharSelectionUi {
         let mut ui = Ui::new(
             &mut global_state.window,
             font,
-            global_state.settings.interface.ui_scale,
+            global_state.settings.interface.effective_ui_scale(),
         )
         .unwrap();
 

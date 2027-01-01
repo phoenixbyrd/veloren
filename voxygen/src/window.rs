@@ -126,6 +126,11 @@ pub enum Event {
     /// the current map zoom; midpoint is in physical pixels and
     /// anchors the zoom like the mouse wheel does on desktop.
     MapPinchZoom(f64, vek::Vec2<f32>),
+    /// Android: tap on the world. Some(input) = tap landed on
+    /// that prompted interactable itself (talk/sit/rest/open/
+    /// collect...); None = plain tap (jump, or riding/sitting
+    /// deactivate), resolved by the session. Never an attack.
+    TouchTapPreferred(Option<GameInput>),
 }
 
 pub type MouseButton = winit::event::MouseButton;
@@ -266,6 +271,11 @@ pub struct Window {
     pub touch: TouchControls,
     /// Pointer id currently emulating the mouse in menus (Android).
     pub touch_mouse_id: Option<u64>,
+    /// True while dispatching a synthetic touch-as-mouse event:
+    /// such events must never map to GameInputs (left click =
+    /// Primary would draw/attack the sword during look/menu
+    /// touches if the cursor happens to still be grabbed).
+    pub synthetic_touch_mouse: bool,
     /// Tutorial prompt button is visible and tappable (Android);
     /// published by the HUD each maintain.
     pub touch_tutorial: bool,
@@ -291,6 +301,47 @@ pub struct Window {
     /// cluster stayed drawn and routed but silently dead until Chat
     /// was tapped again.
     pub touch_typing: bool,
+    /// Fullscreen chat window is open (android12), published by
+    /// the HUD. Open != typing: the keyboard only appears when
+    /// the text field itself is tapped, so routing must send
+    /// touches to the chat widgets (synthetic mouse) whenever
+    /// the window is open, focused field or not — otherwise the
+    /// X/tabs/field never receive the tap (gameplay controls
+    /// own the screen underneath).
+    pub touch_chat_open: bool,
+    /// Chat close-X rect in physical px [x0, y0, x1, y1]
+    /// (top-left origin), published by the HUD each maintain
+    /// from the same layout constants the conrod visual uses.
+    /// The touch layer hit-tests it directly (android15: the
+    /// synthetic-mouse/conrod path never delivered the X tap —
+    /// HUD drops Ui mouse events while the cursor is grabbed
+    /// and the field is unfocused).
+    pub touch_chat_close_rect: Option<[f32; 4]>,
+    /// Chat input-row rect in physical px, published by the HUD.
+    /// Android24: James's log showed repeated taps on the input
+    /// row (y 1250-1360px) with typing staying false — the
+    /// conrod TextEdit rect is only the text line at the top of
+    /// the 80u row, so taps on the rest of the row never focused
+    /// it. The touch layer hit-tests the whole row and requests
+    /// focus directly, same pattern as the chat X.
+    pub touch_chat_input_rect: Option<[f32; 4]>,
+    /// Set by the touch layer on an input-row tap; consumed by
+    /// the HUD maintain, which focuses the chat field (keyboard
+    /// follows via the focus sync).
+    pub touch_chat_focus_request: bool,
+    /// Fullscreen settings window is open (android21),
+    /// published by the HUD each maintain.
+    pub touch_settings_open: bool,
+    /// Settings close-X rect in physical px, published by
+    /// the HUD from settings_window constants; touch layer
+    /// hit-tests it directly (same pattern as chat X).
+    pub touch_settings_close_rect: Option<[f32; 4]>,
+    /// Android25: close-X rects (physical px) for every other
+    /// in-game window (map/diary/social/bag/crafting/trade),
+    /// published by the HUD each maintain. Touch layer
+    /// hit-tests them directly and closes via Escape, logged
+    /// by name — James: map "can't close" via synthetic mouse.
+    pub touch_window_close_rects: Vec<(&'static str, [f32; 4])>,
     /// True between Android Suspended and Resumed; rendering is skipped
     /// and the wgpu surface is recreated on resume.
     pub suspended: bool,
@@ -448,12 +499,20 @@ impl Window {
             gamelayer_mod2: false,
             touch: TouchControls::new(),
             touch_mouse_id: None,
+            synthetic_touch_mouse: false,
             touch_tutorial: false,
             touch_dead: false,
             touch_map_open: false,
             touch_bag_open: false,
             touch_want_grab: true,
             touch_typing: false,
+            touch_chat_open: false,
+            touch_chat_close_rect: None,
+            touch_chat_input_rect: None,
+            touch_chat_focus_request: false,
+            touch_settings_open: false,
+            touch_settings_close_rect: None,
+            touch_window_close_rects: Vec::new(),
             suspended: false,
         };
 
@@ -964,8 +1023,10 @@ impl Window {
                     &mut self.last_input,
                     self.menu_open,
                 );
-                // Mouse input not mapped to input if it is not grabbed
+                // Mouse input not mapped to input if it is not grabbed,
+                // and never for synthetic touch-as-mouse events.
                 if self.cursor_grabbed
+                    && !self.synthetic_touch_mouse
                     && let Some(MappedInput::Game(game_inputs)) = map_input
                 {
                     for game_input in game_inputs {
@@ -1067,7 +1128,14 @@ impl Window {
                 self.events.push(Event::Focused(state));
             },
             WindowEvent::CursorMoved { position, .. } => {
-                if self.cursor_grabbed {
+                // Synthetic touch-as-mouse (Android menus/chat):
+                // always store the tap position. Gameplay keeps
+                // cursor_grabbed set while the fullscreen chat
+                // window is open, and discarding the position
+                // here left conrod clicks at the stale cursor
+                // spot — the chat X (top-right) never received
+                // its tap (James android12-13).
+                if self.cursor_grabbed && !self.synthetic_touch_mouse {
                     self.reset_cursor_position();
                 } else {
                     self.cursor_position = position;

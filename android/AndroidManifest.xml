@@ -51,8 +51,8 @@
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.james.veloren"
-    android:versionCode="6"
-    android:versionName="0.18.0-android6">
+    android:versionCode="28"
+    android:versionName="0.18.0-android28">
 
     <uses-sdk
         android:minSdkVersion="29"

@@ -697,6 +697,11 @@ impl Controls {
         } = &mut self.screen
         {
             screen.credentials.error = None;
+            // Android23: no auto keyboard on login prompt open;
+            // tapping the username/password field focuses it.
+            #[cfg(target_os = "android")]
+            screen.credentials.unfocus_all();
+            #[cfg(not(target_os = "android"))]
             screen.credentials.focus_username();
             *connection_state = ConnectionState::CredentialsPrompt { auth_server };
         }
@@ -757,7 +762,7 @@ impl MainMenuUi {
         let mut ui = Ui::new(
             &mut global_state.window,
             font,
-            global_state.settings.interface.ui_scale,
+            global_state.settings.interface.effective_ui_scale(),
         )
         .unwrap();
 

@@ -8,7 +8,7 @@ only: it does not build Rust and does not change game code.
 
 | File | Purpose |
 |---|---|
-| `AndroidManifest.xml` | `com.james.veloren`, versionCode 33, versionName `0.18.0-android33`, minSdk 29, targetSdk 34 |
+| `AndroidManifest.xml` | `com.james.veloren`, versionCode 34, versionName `0.18.0-android34`, minSdk 29, targetSdk 34 |
 | `res/values/themes.xml` | Fullscreen no-title theme, black window, `shortEdges` cutout |
 | `res/mipmap-*/ic_launcher.png` | Launcher icons (48–192 px) rendered from `assets/voxygen/logo.ico`'s 256 px frame |
 | `build-apk.sh` | Packs assets, links, aligns, signs, verifies the APK |

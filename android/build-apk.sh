@@ -36,7 +36,7 @@ ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 BUILD_DIR="$SCRIPT_DIR/build"
 STAGE_DIR="$BUILD_DIR/stage"
 
-VERSION_NAME="0.18.0-android33"
+VERSION_NAME="0.18.0-android34"
 LIB_NAME="libveloren_voxygen.so"
 ABI="arm64-v8a"
 
